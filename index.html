@@ -109,6 +109,7 @@
     font-size:12px;color:#9fb8d6;max-width:520px;
   }
   .keys div{display:flex;align-items:center;justify-content:center;gap:6px}
+  .keys div.wide{grid-column:1/-1;font-size:11px;color:#7fd6ff;letter-spacing:.4px}
   #btnStart{
     margin-top:30px;cursor:pointer;font-family:inherit;
     padding:15px 46px;font-size:15px;letter-spacing:5px;font-weight:700;color:#04121d;
@@ -156,15 +157,97 @@
   }
   #boot.hide{opacity:0;pointer-events:none}
 
+  /* 触屏刹车键：停稳后先变「倒车」提示，挂上 R 后高亮 */
+  .tbtn.brk.ready{background:rgba(255,150,88,.30);border-color:rgba(255,165,105,.75);color:#ffd7bd}
+  .tbtn.brk.rev{background:rgba(255,124,74,.72);border-color:rgba(255,180,130,.95);color:#1d0d05;font-weight:700}
+
+  /* 竖屏提示条（只给触摸设备） */
+  #rotTip{
+    position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:16;display:none;
+    align-items:center;gap:9px;padding:7px 9px 7px 14px;white-space:nowrap;
+    font-size:12px;color:#cfe7ff;background:rgba(10,18,34,.88);
+    border:1px solid rgba(110,200,255,.3);border-radius:22px;
+    box-shadow:0 10px 28px rgba(0,0,0,.55);backdrop-filter:blur(8px);
+  }
+  #rotTip span{letter-spacing:.4px}
+  #rotTip .rb{
+    pointer-events:auto;cursor:pointer;border:none;font-family:inherit;font-weight:700;
+    padding:6px 12px;border-radius:14px;font-size:12px;letter-spacing:.6px;
+    background:linear-gradient(180deg,#9ce6ff,#43b6ee);color:#04121d;
+  }
+  #rotTip .rx{
+    pointer-events:auto;cursor:pointer;border:none;background:transparent;
+    color:#7e97b8;font-size:17px;line-height:1;padding:2px 4px;font-family:inherit;
+  }
+  body.touch.portrait #rotTip{display:flex}
+  body.touch.portrait.rotHide #rotTip{display:none}
+
   @media (max-width:640px){
     #mm{width:126px;height:126px}
-    #dash{min-width:150px;padding:10px 12px}
-    #spd{font-size:38px}
+    /* 竖屏：速度表从底部挪到左上（统计下方），底部两侧整个留给拇指 */
+    #dash{left:12px;top:100px;bottom:auto;min-width:134px;padding:9px 12px 8px;gap:5px;border-radius:12px}
+    #spd{font-size:34px;letter-spacing:-1px}
+    .unit{font-size:9px;padding-bottom:5px;letter-spacing:1.4px}
+    #gear{width:26px;height:26px;font-size:13px;border-radius:7px}
+    #modeTag{font-size:8px;letter-spacing:1.4px}
+    .bar{height:4px}
     #stats{padding:8px 12px;gap:14px}
     #stats b{font-size:15px}
-    #hint{font-size:10px;padding:7px 12px}
+    #stats span{font-size:8px;letter-spacing:1.2px}
+    #hint{font-size:10px;padding:7px 12px;bottom:14px;max-width:76vw;white-space:normal;text-align:center;line-height:1.7}
     .keys{grid-template-columns:repeat(2,1fr)}
     .card{padding:28px 22px}
+    /* 竖屏提示条靠左，避开右上角小地图 */
+    #rotTip{left:12px;top:62px;transform:none;font-size:11px;gap:7px;padding:5px 8px 5px 11px}
+    #rotTip .rb{font-size:11px;padding:5px 10px}
+  }
+  @media (max-width:400px){
+    #rotTip span{display:none}
+  }
+
+  /* ---------- 横屏：手机横放 / 矮窗口 ---------- */
+  @media (orientation:landscape) and (max-height:640px){
+    #stats{top:10px;left:10px;padding:7px 11px;gap:14px;border-radius:11px}
+    #stats b{font-size:15px}
+    #stats span{font-size:8px;letter-spacing:1.2px}
+    #mmWrap{top:10px;right:10px;padding:6px 6px 4px;border-radius:11px}
+    #mm{width:104px;height:104px}
+    .mmLabel{display:none}
+    #topBtns{top:9px;gap:6px}
+    .btn{padding:6px 10px;font-size:10px;letter-spacing:.8px;border-radius:8px}
+    #hint{display:none}
+    /* 速度表压成一条横贴底部正中：不挡车，也不占拇指区 */
+    #dash{
+      left:50%;right:auto;top:auto;transform:translateX(-50%);bottom:10px;
+      min-width:0;flex-direction:row;align-items:center;gap:9px;padding:7px 13px;border-radius:12px;
+    }
+    #dash .bar{display:none}
+    #spd{font-size:26px;letter-spacing:-1px}
+    .unit{font-size:8px;padding-bottom:3px;letter-spacing:1.2px}
+    #gear{width:24px;height:24px;font-size:12px;border-radius:7px}
+    #modeTag{display:none}
+    /* 触屏按钮贴近左右下角 */
+    .tbtn{width:58px;height:58px;font-size:10px}
+    .tbtn.l{left:14px;bottom:16px}
+    .tbtn.r{left:80px;bottom:16px}
+    .tbtn.gas{right:14px;bottom:16px;width:66px;height:66px}
+    .tbtn.brk{right:88px;bottom:16px;width:66px;height:66px}
+    /* 菜单卡片压扁，短屏也能完整显示 */
+    .card{width:min(560px,94vw);padding:16px 22px 14px;max-height:94vh;overflow:auto;border-radius:16px}
+    .logo{font-size:32px;letter-spacing:4px}
+    .sub{margin-top:3px;font-size:10px;letter-spacing:4px}
+    .tagline{margin-top:8px;font-size:11px;line-height:1.6}
+    .keys{margin-top:9px;font-size:10px;gap:5px 10px}
+    #btnStart{margin-top:12px;padding:11px 32px;font-size:13px;letter-spacing:3px}
+    .foot{margin-top:8px;font-size:9px}
+    #pause .card{width:min(420px,92vw);padding:16px 22px}
+    #pause h2{font-size:16px;letter-spacing:4px}
+    #pause .pstats{margin:8px 0 10px;padding:7px 0}
+    #pause .pstats b{font-size:14px}
+    #pause .pstats span{font-size:9px}
+    .prow{margin:6px 0;font-size:11px}
+    .pbtns{margin-top:10px}
+    .pbtns .btn{padding:8px 0;font-size:11px}
   }
 </style>
 </head>
@@ -194,7 +277,7 @@
     <div class="dash-foot"><span id="gear">3</span><span id="modeTag">自由漫游</span></div>
   </div>
 
-  <div id="hint">按住 <kbd>↑</kbd> 出发　<kbd>←</kbd><kbd>→</kbd> 转向　<kbd>空格</kbd> 刹车　<kbd>C</kbd> 换视角　<kbd>M</kbd> 静音</div>
+  <div id="hint">按住 <kbd>↑</kbd> 出发　<kbd>←</kbd><kbd>→</kbd> 转向　按住 <kbd>空格</kbd> 刹车，停稳后继续按住＝倒车　<kbd>C</kbd> 换视角</div>
 </div>
 
 <div id="start" class="screen">
@@ -210,11 +293,11 @@
       <div><kbd>↓</kbd><kbd>S</kbd> 刹车</div>
       <div><kbd>空格</kbd> 刹车</div>
       <div><kbd>←</kbd><kbd>→</kbd> 转向</div>
-      <div><kbd>R</kbd> 倒挡</div>
       <div><kbd>C</kbd> 视角</div>
-      <div><kbd>P</kbd> 暂停</div>
       <div><kbd>M</kbd> 静音</div>
+      <div><kbd>P</kbd> 暂停</div>
       <div><kbd>Esc</kbd> 暂停</div>
+      <div class="wide">按住刹车，车停稳后继续按住即倒车（不用换挡）</div>
     </div>
     <button id="btnStart">开 始 驾 驶</button>
     <div class="foot">自动挡 · 撞墙会减速 · 街区开过即点亮地图</div>
@@ -243,6 +326,12 @@
   <div class="tbtn r" data-k="right">▶</div>
   <div class="tbtn gas" data-k="throttle">油门</div>
   <div class="tbtn brk" data-k="brake">刹车</div>
+</div>
+
+<div id="rotTip">
+  <span>横过来视野更宽</span>
+  <button class="rb" id="rotGo">全屏横屏</button>
+  <button class="rx" id="rotX">×</button>
 </div>
 
 <div id="boot">NEON CITY · 正在生成城市…</div>
@@ -1332,6 +1421,8 @@ const G = {
   speed: 0, steer: 0,
   gear: 3,
   reverse: false,
+  brakeHold: 0,          // 停住后按住刹车的时长，用来触发倒挡
+  revHold: 0,            // 倒挡里松手停住的时长，用来回前进挡
   dist: 0, top: 0,
   visited: new Set(),
   onSide: false,
@@ -1366,7 +1457,6 @@ window.addEventListener('keydown', e => {
   if(['arrowup','arrowdown','arrowleft','arrowright','space'].includes(k)) e.preventDefault();
   if(e.repeat) return;
   if(k === 'p' || k === 'escape') togglePause();
-  if(k === 'r') toggleReverse();
   if(k === 'c') cycleCamera();
   if(k === 'm') toggleSound();
 });
@@ -1382,7 +1472,10 @@ window.addEventListener('blur', () => {
 // 触屏
 const isTouch = matchMedia('(pointer:coarse)').matches;
 if(isTouch){
+  document.body.classList.add('touch');
   document.getElementById('touch').classList.add('on');
+  const hEl = document.getElementById('hint');
+  if(hEl) hEl.innerHTML = '左下 <b>◀▶</b> 转向　右下 <b>油门 / 刹车</b>　停稳后继续按住刹车＝倒车';
   document.querySelectorAll('.tbtn[data-k]').forEach(btn => {
     const key = btn.dataset.k;
     const on  = e => { e.preventDefault(); keys[key] = true;  btn.classList.add('act'); };
@@ -1416,15 +1509,16 @@ function autoShift(){
   }
 }
 
-function toggleReverse(){
-  if(G.state !== 'playing') return;
-  if(!G.reverse){
-    if(Math.abs(G.speed) > 4) return;    // 还在动就不让挂倒挡
-    G.reverse = true;
-  } else {
-    G.reverse = false;
-  }
+/* 倒挡不再单独按键：按住刹车 → 停稳 0.34s → 自动挂 R；
+   倒挡里松手停稳 0.4s 自动回前进挡。由 update() 调用。 */
+function setReverse(v){
+  if(G.reverse === v) return;
+  G.reverse = v;
+  G.brakeHold = 0;
+  G.revHold = 0;
+  if(v) audio.shift();
   updateGearHUD();
+  syncBrakeBtn();
 }
 
 function groundHeight(x, z){
@@ -1647,18 +1741,35 @@ function update(dt){
       a += gear.accel * (1 - 0.5 * t);
     }
     if(braking){
-      if(G.speed > 0.5) a -= gear.brake;
-      else if(G.speed > -0.5) G.speed = 0;
+      if(G.speed > 0.6) a -= gear.brake;
+      else {
+        // 已经停住了还在按刹车：继续按住 0.34s 自动挂倒挡
+        G.speed = 0;
+        G.brakeHold += dt;
+        if(G.brakeHold >= 0.34) setReverse(true);
+      }
+    } else {
+      G.brakeHold = 0;
     }
     // 滚阻 + 风阻
     a -= Math.sign(G.speed) * (2.0 + Math.abs(G.speed) * 0.055);
     // 超过本挡极速往回拖
     if(G.speed > gear.top) a -= (G.speed - gear.top) * 6;
   } else {
-    if(throttle) a -= 13;
-    if(braking && G.speed < -0.5) a += 26;
-    a -= Math.sign(G.speed) * 1.6;
-    if(G.speed < -22) G.speed = -22;
+    // 倒挡：按住刹车就是倒车；松手滑行，停稳后自动回前进挡
+    if(braking){
+      a -= 15;
+    } else if(throttle){
+      if(G.speed < -0.6) a += 26;      // 倒车途中点油门＝先刹停
+      else setReverse(false);
+    } else if(Math.abs(G.speed) < 0.5){
+      G.revHold += dt;
+      if(G.revHold >= 0.4) setReverse(false);
+    } else {
+      G.revHold = 0;
+    }
+    a -= Math.sign(G.speed) * 3.0;     // 倒挡也带一点发动机制动，松手 3 秒内停下
+    if(G.speed < -9) G.speed = -9;     // 倒车限速 ≈32 km/h
   }
 
   // 人行道 / 草地减速
@@ -1860,10 +1971,34 @@ const elRpm = document.getElementById('rpm');
 const elDist = document.getElementById('dist');
 const elExp = document.getElementById('explore');
 const elHint = document.getElementById('hint');
+const elMode = document.getElementById('modeTag');
+const brakeBtn = document.querySelector('.tbtn.brk');
 
 function updateGearHUD(){
   elGear.textContent = G.reverse ? 'R' : GEARS[G.gear].label;
   elGear.classList.toggle('rev', G.reverse);
+}
+
+/* 刹车键兼作倒车键：停稳按住时先变「倒车」提示，挂上 R 后备高亮 */
+let brakeShown = '';
+function syncBrakeBtn(){
+  if(!brakeBtn) return;
+  let mode = 'brake';
+  if(G.reverse) mode = 'rev';
+  else if(G.brakeHold > 0.05) mode = 'ready';
+  if(mode === brakeShown) return;
+  brakeShown = mode;
+  brakeBtn.textContent = mode === 'brake' ? '刹车' : '倒车';
+  brakeBtn.classList.toggle('ready', mode === 'ready');
+  brakeBtn.classList.toggle('rev', mode === 'rev');
+}
+
+let modeShown = '';
+function syncModeTag(){
+  const m = G.reverse ? '倒车中' : '自由漫游';
+  if(m === modeShown) return;
+  modeShown = m;
+  if(elMode) elMode.textContent = m;
 }
 
 function updateHUD(){
@@ -1873,6 +2008,8 @@ function updateHUD(){
   elRpm.style.width = (6 + rpm * 94) + '%';
   elDist.textContent = (G.dist / 1000).toFixed(2);
   elExp.textContent = Math.round(G.visited.size / (GRID * GRID) * 100);
+  syncBrakeBtn();
+  syncModeTag();
 }
 
 /* ---------- 小地图 ---------- */
@@ -1966,6 +2103,7 @@ function startGame(){
   G.state = 'playing';
   G.x = SPAWN.x; G.z = SPAWN.z; G.heading = SPAWN.heading;
   G.speed = START_SPEED; G.steer = 0; G.gear = 3; G.reverse = false;
+  G.brakeHold = 0; G.revHold = 0;
   G.dist = 0; G.top = 0; G.shake = 0; G.hitCd = 0;
   playerCar.position.set(G.x, 0, G.z);
   playerCar.rotation.set(0, G.heading, 0);
@@ -2012,6 +2150,7 @@ document.getElementById('btnResume').addEventListener('click', () => setPaused(f
 document.getElementById('btnReset').addEventListener('click', () => {
   G.x = SPAWN.x; G.z = SPAWN.z; G.heading = SPAWN.heading;
   G.speed = 0; G.steer = 0; G.dist = 0; G.top = 0; G.reverse = false;
+  G.brakeHold = 0; G.revHold = 0;
   G.gear = 2;
   playerCar.position.set(G.x, 0, G.z);
   playerCar.rotation.set(0, G.heading, 0);
@@ -2076,14 +2215,53 @@ function loop(now){
   renderer.render(scene, camera);
 }
 
+/* ---------- 横屏 / 竖屏 ---------- */
+const rotTip = document.getElementById('rotTip');
+
+function syncOrientation(){
+  const portrait = innerHeight >= innerWidth;
+  document.body.classList.toggle('portrait', portrait);
+  document.body.classList.toggle('landscape', !portrait);
+}
+
+/* 「全屏横屏」：进全屏 + 尝试锁横屏。iOS 不支持 orientation.lock，会退化成手动转到横屏 */
+async function goLandscape(){
+  document.body.classList.add('rotHide');
+  try{
+    const el = document.documentElement;
+    if(el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+    else if(el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  }catch(e){}
+  try{
+    if(screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  }catch(e){}
+  syncOrientation();
+  onResize();
+}
+
+if(rotTip){
+  const go = document.getElementById('rotGo');
+  const rx = document.getElementById('rotX');
+  if(go) go.addEventListener('click', goLandscape);
+  if(rx) rx.addEventListener('click', () => document.body.classList.add('rotHide'));
+}
+
+syncOrientation();
+
 function onResize(){
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  syncOrientation();
   sizeMinimap();
   drawMinimap();
 }
 window.addEventListener('resize', onResize);
+// iOS 的 orientationchange 早于新尺寸生效，隔一点时间再量两次
+window.addEventListener('orientationchange', () => {
+  setTimeout(() => onResize(), 260);
+  setTimeout(() => onResize(), 620);
+});
 
 /* ---------- 启动 ---------- */
 sizeMinimap();
