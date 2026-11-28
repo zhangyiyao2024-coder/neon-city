@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEON CITY · 自由漫游</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{
+    height:100%;overflow:hidden;background:#05070f;color:#e6f2ff;
+    font-family:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  }
+  canvas{display:block}
+  #scene{position:fixed;inset:0;width:100%;height:100%}
+
+  /* ---------- 通用面板 ---------- */
+  .panel{
+    background:linear-gradient(180deg,rgba(14,21,40,.78),rgba(8,12,24,.66));
+    border:1px solid rgba(110,200,255,.18);
+    border-radius:14px;
+    box-shadow:0 8px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  }
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .45s ease}
+  #hud.on{opacity:1}
+
+  #stats{
+    position:absolute;top:16px;left:16px;padding:12px 16px;display:flex;gap:22px;
+    font-variant-numeric:tabular-nums;
+  }
+  #stats .it{display:flex;flex-direction:column;gap:2px}
+  #stats b{font-size:20px;font-weight:700;letter-spacing:.5px;color:#eaf6ff;line-height:1}
+  #stats span{font-size:10px;letter-spacing:1.6px;color:#7e93b8;text-transform:uppercase}
+
+  #dash{
+    position:absolute;left:18px;bottom:18px;padding:14px 18px 12px;min-width:196px;
+    display:flex;flex-direction:column;gap:9px;
+  }
+  .spd-row{display:flex;align-items:flex-end;gap:7px;line-height:1}
+  #spd{
+    font-size:52px;font-weight:800;letter-spacing:-2px;font-variant-numeric:tabular-nums;
+    color:#f4fbff;text-shadow:0 0 26px rgba(90,200,255,.55);
+  }
+  .unit{font-size:12px;letter-spacing:2px;color:#7ea3c8;padding-bottom:9px}
+  .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+  .bar i{display:block;height:100%;width:8%;border-radius:3px;
+    background:linear-gradient(90deg,#3ee0a0,#59c8ff 55%,#ff7a4d);transition:width .06s linear}
+  .dash-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  #gear{
+    width:34px;height:34px;display:grid;place-items:center;border-radius:9px;
+    background:rgba(90,200,255,.14);border:1px solid rgba(110,200,255,.4);
+    font-size:17px;font-weight:800;color:#a9e6ff;
+  }
+  #gear.rev{background:rgba(255,120,80,.16);border-color:rgba(255,140,90,.5);color:#ffb08c}
+  #modeTag{font-size:10px;letter-spacing:2.4px;color:#7e93b8}
+
+  #mmWrap{position:absolute;top:16px;right:16px;padding:9px 9px 7px}
+  #mm{width:186px;height:186px;display:block;border-radius:8px}
+  .mmLabel{font-size:9px;letter-spacing:2.6px;color:#6f86a8;text-align:center;padding-top:5px}
+
+  #topBtns{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+  .btn{
+    pointer-events:auto;cursor:pointer;border:1px solid rgba(110,200,255,.22);
+    background:rgba(10,16,30,.62);color:#bcd7ee;border-radius:10px;
+    padding:8px 14px;font-size:12px;letter-spacing:1.4px;font-family:inherit;
+    transition:.18s;backdrop-filter:blur(8px);
+  }
+  .btn:hover{background:rgba(40,90,140,.55);color:#f0f9ff;border-color:rgba(120,220,255,.6)}
+
+  #hint{
+    position:absolute;left:50%;bottom:26px;transform:translateX(-50%);
+    padding:9px 20px;font-size:12px;letter-spacing:1.2px;color:#9db6d4;
+    background:rgba(8,13,26,.6);border:1px solid rgba(110,200,255,.14);
+    border-radius:20px;white-space:nowrap;transition:opacity .8s ease;
+  }
+  kbd{
+    display:inline-block;padding:2px 7px;margin:0 2px;border-radius:5px;
+    background:rgba(120,200,255,.14);border:1px solid rgba(120,200,255,.3);
+    font-size:11px;color:#c9e8ff;font-family:inherit;
+  }
+
+  /* ---------- 全屏界面 ---------- */
+  .screen{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(120% 90% at 50% 8%,rgba(30,20,60,.62),rgba(4,6,14,.92));
+    backdrop-filter:blur(4px);z-index:20;transition:opacity .4s ease;
+  }
+  .screen.hide{opacity:0;pointer-events:none}
+  .card{
+    width:min(680px,92vw);padding:40px 44px 34px;text-align:center;
+    background:linear-gradient(180deg,rgba(16,22,44,.94),rgba(8,10,22,.96));
+    border:1px solid rgba(110,200,255,.2);border-radius:22px;
+    box-shadow:0 30px 90px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.07);
+  }
+  .logo{
+    font-size:clamp(40px,7vw,68px);font-weight:900;letter-spacing:6px;line-height:1;
+    background:linear-gradient(180deg,#ffffff,#7fd6ff 45%,#ff6a3d);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 26px rgba(90,190,255,.45));
+  }
+  .sub{margin-top:10px;font-size:13px;letter-spacing:6px;color:#8aa6c8}
+  .tagline{margin-top:20px;font-size:13px;line-height:1.9;color:#93a9c6}
+  .tagline em{color:#7fd6ff;font-style:normal}
+  .keys{
+    margin:24px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px 14px;
+    font-size:12px;color:#9fb8d6;max-width:520px;
+  }
+  .keys div{display:flex;align-items:center;justify-content:center;gap:6px}
+  #btnStart{
+    margin-top:30px;cursor:pointer;font-family:inherit;
+    padding:15px 46px;font-size:15px;letter-spacing:5px;font-weight:700;color:#04121d;
+    background:linear-gradient(180deg,#9ce6ff,#43b6ee);border:none;border-radius:12px;
+    box-shadow:0 12px 34px rgba(70,180,240,.4);transition:.2s;
+  }
+  #btnStart:hover{transform:translateY(-2px);box-shadow:0 16px 44px rgba(70,180,240,.55)}
+  .foot{margin-top:18px;font-size:11px;letter-spacing:1.4px;color:#607a9a}
+
+  /* 暂停 */
+  #pause .card{width:min(420px,90vw);padding:30px 32px}
+  #pause h2{font-size:22px;letter-spacing:6px;font-weight:800;color:#cfe9ff;margin-bottom:6px}
+  #pause .pstats{display:flex;justify-content:space-around;margin:20px 0 22px;
+    padding:14px 0;border-top:1px solid rgba(120,200,255,.12);border-bottom:1px solid rgba(120,200,255,.12)}
+  #pause .pstats div{display:flex;flex-direction:column;gap:3px}
+  #pause .pstats b{font-size:19px;color:#eaf6ff}
+  #pause .pstats span{font-size:10px;letter-spacing:1.6px;color:#7790b0}
+  .prow{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0;font-size:12px;color:#9db6d4}
+  input[type=range]{-webkit-appearance:none;width:150px;height:4px;border-radius:3px;
+    background:rgba(120,200,255,.25);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:#6fd3ff;box-shadow:0 0 12px rgba(90,200,255,.7);cursor:pointer}
+  .pbtns{display:flex;gap:10px;margin-top:22px}
+  .pbtns .btn{flex:1;padding:12px 0;text-align:center}
+
+  /* 触屏 */
+  #touch{position:fixed;inset:0;pointer-events:none;display:none;z-index:12}
+  #touch.on{display:block}
+  .tbtn{
+    position:absolute;pointer-events:auto;display:grid;place-items:center;
+    width:66px;height:66px;border-radius:50%;font-size:12px;letter-spacing:1px;
+    color:#bfe6ff;background:rgba(12,22,40,.5);border:1px solid rgba(110,200,255,.3);
+    backdrop-filter:blur(6px);
+  }
+  .tbtn.act{background:rgba(80,190,255,.42);color:#04121d}
+  .tbtn.l{left:16px;bottom:104px}
+  .tbtn.r{left:96px;bottom:104px}
+  .tbtn.gas{right:16px;bottom:120px;width:78px;height:78px}
+  .tbtn.brk{right:106px;bottom:36px}
+
+  /* 载入 */
+  #boot{
+    position:fixed;inset:0;z-index:40;display:grid;place-items:center;
+    background:#05070f;transition:opacity .6s ease;font-size:13px;letter-spacing:3px;color:#6f89ab;
+  }
+  #boot.hide{opacity:0;pointer-events:none}
+
+  @media (max-width:640px){
+    #mm{width:126px;height:126px}
+    #dash{min-width:150px;padding:10px 12px}
+    #spd{font-size:38px}
+    #stats{padding:8px 12px;gap:14px}
+    #stats b{font-size:15px}
+    #hint{font-size:10px;padding:7px 12px}
+    .keys{grid-template-columns:repeat(2,1fr)}
+    .card{padding:28px 22px}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="hud">
+  <div id="stats" class="panel">
+    <div class="it"><b id="dist">0.00</b><span>KM 里程</span></div>
+    <div class="it"><b id="explore">0</b><span>% 探索</span></div>
+  </div>
+
+  <div id="mmWrap" class="panel">
+    <canvas id="mm"></canvas>
+    <div class="mmLabel">NEON CITY MAP</div>
+  </div>
+
+  <div id="topBtns">
+    <div class="btn" id="btnPause">暂停</div>
+    <div class="btn" id="btnSound">声音 开</div>
+    <div class="btn" id="btnCam">视角 远</div>
+  </div>
+
+  <div id="dash" class="panel">
+    <div class="spd-row"><span id="spd">0</span><span class="unit">KM/H</span></div>
+    <div class="bar"><i id="rpm"></i></div>
+    <div class="dash-foot"><span id="gear">3</span><span id="modeTag">自由漫游</span></div>
+  </div>
+
+  <div id="hint">按住 <kbd>↑</kbd> 出发　<kbd>←</kbd><kbd>→</kbd> 转向　<kbd>空格</kbd> 刹车　<kbd>C</kbd> 换视角　<kbd>M</kbd> 静音</div>
+</div>
+
+<div id="start" class="screen">
+  <div class="card">
+    <div class="logo">NEON CITY</div>
+    <div class="sub">自 由 漫 游</div>
+    <p class="tagline">
+      1.2 平方公里霓虹都市，12 × 12 个街区。<br>
+      没有赛道，没有终点——<em>想去哪就去哪</em>。
+    </p>
+    <div class="keys">
+      <div><kbd>↑</kbd><kbd>W</kbd> 油门</div>
+      <div><kbd>↓</kbd><kbd>S</kbd> 刹车</div>
+      <div><kbd>空格</kbd> 刹车</div>
+      <div><kbd>←</kbd><kbd>→</kbd> 转向</div>
+      <div><kbd>R</kbd> 倒挡</div>
+      <div><kbd>C</kbd> 视角</div>
+      <div><kbd>P</kbd> 暂停</div>
+      <div><kbd>M</kbd> 静音</div>
+      <div><kbd>Esc</kbd> 暂停</div>
+    </div>
+    <button id="btnStart">开 始 驾 驶</button>
+    <div class="foot">自动挡 · 撞墙会减速 · 街区开过即点亮地图</div>
+  </div>
+</div>
+
+<div id="pause" class="screen hide">
+  <div class="card">
+    <h2>暂 停</h2>
+    <div class="pstats">
+      <div><b id="pDist">0.00</b><span>里程 KM</span></div>
+      <div><b id="pTop">0</b><span>最高 KM/H</span></div>
+      <div><b id="pExp">0%</b><span>探索度</span></div>
+    </div>
+    <div class="prow"><span>转向灵敏度</span><input type="range" id="sens" min="50" max="180" value="100"></div>
+    <div class="prow"><span>引擎音量</span><input type="range" id="vol" min="0" max="100" value="70"></div>
+    <div class="pbtns">
+      <div class="btn" id="btnResume">继续驾驶</div>
+      <div class="btn" id="btnReset">回到出生点</div>
+    </div>
+  </div>
+</div>
+
+<div id="touch">
+  <div class="tbtn l" data-k="left">◀</div>
+  <div class="tbtn r" data-k="right">▶</div>
+  <div class="tbtn gas" data-k="throttle">油门</div>
+  <div class="tbtn brk" data-k="brake">刹车</div>
+</div>
+
+<div id="boot">NEON CITY · 正在生成城市…</div>
+
+<script type="module">
+/* =========================================================
+   NEON CITY — 城市自由漫游
+   单文件 three.js 项目：程序化城市 + 街机驾驶模型
+   ========================================================= */
+
+/* ---------- 载入 three.js（多 CDN 兜底） ---------- */
+const CDN = [
+  'https://unpkg.com/three@0.160.0/build/three.module.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
+  'https://esm.sh/three@0.160.0'
+];
+let THREE = null;
+for(const url of CDN){
+  try { THREE = await import(url); break; } catch(e){ /* 换下一个源 */ }
+}
+const bootEl = document.getElementById('boot');
+if(!THREE){
+  bootEl.innerHTML = '3D 引擎加载失败<br><br>请检查网络后刷新（需要访问 unpkg / jsdelivr CDN）';
+  bootEl.style.textAlign = 'center';
+  bootEl.style.lineHeight = '2';
+  throw new Error('three.js load failed');
+}
+
+/* ---------- 小工具 ---------- */
+const clamp = (v,a,b)=> v < a ? a : (v > b ? b : v);
+const lerp  = (a,b,t)=> a + (b-a)*t;
+const TAU = Math.PI * 2;
+function wrapPi(a){
+  while(a >  Math.PI) a -= TAU;
+  while(a <= -Math.PI) a += TAU;
+  return a;
+}
+// 固定种子随机数：每次刷新城市长得一样
+function mulberry32(seed){
+  return function(){
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rnd = mulberry32(20261128);
+const R  = (a,b)=> a + rnd() * (b - a);
+const RI = (a,b)=> Math.floor(a + rnd() * (b - a + 1));
+const pick = (arr)=> arr[Math.floor(rnd() * arr.length)];
+
+/* =========================================================
+   渲染器 / 场景
+   ========================================================= */
+const canvasEl = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+const FOG_COLOR = 0x54304a;
+scene.fog = new THREE.Fog(FOG_COLOR, 200, 720);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.35, 2600);
+
+/* ---------- 夜空 ---------- */
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: {
+    topColor: { value: new THREE.Color(0x101a44) },
+    midColor: { value: new THREE.Color(0x8e3a64) },
+    botColor: { value: new THREE.Color(0xff9a5c) },
+    sunDir:   { value: new THREE.Vector3(0.28, 0.045, 1).normalize() }
+  },
+  vertexShader: `
+    varying vec3 vPos;
+    void main(){
+      vPos = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    varying vec3 vPos;
+    uniform vec3 topColor, midColor, botColor, sunDir;
+    void main(){
+      vec3 d = normalize(vPos);
+      float h = d.y;
+      vec3 col = mix(botColor, midColor, smoothstep(-0.015, 0.30, h));
+      col = mix(col, topColor, smoothstep(0.24, 0.92, h));
+      float s = max(dot(d, normalize(sunDir)), 0.0);
+      col += vec3(1.0, 0.45, 0.20) * pow(s, 16.0) * 0.45;
+      col += vec3(1.0, 0.62, 0.36) * pow(s, 4.0) * 0.09;
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 32, 20), skyMat);
+sky.frustumCulled = false;
+scene.add(sky);
+
+/* ---------- 灯光 ---------- */
+scene.add(new THREE.HemisphereLight(0xa8b8ff, 0x53414c, 2.1));
+
+const sun = new THREE.DirectionalLight(0xffb488, 2.0);
+sun.position.set(90, 62, 150);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 320;
+const SH = 70;
+sun.shadow.camera.left = -SH; sun.shadow.camera.right = SH;
+sun.shadow.camera.top = SH;   sun.shadow.camera.bottom = -SH;
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.04;
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun, sun.target);
+
+const fill = new THREE.DirectionalLight(0x6f8cff, 0.62);
+fill.position.set(-80, 40, -90);
+scene.add(fill);
+
+/* =========================================================
+   程序化贴图
+   ========================================================= */
+function texFromCanvas(c, repeat){
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  if(repeat) t.repeat.set(repeat, repeat);
+  return t;
+}
+function noiseFill(g, w, h, base, amount){
+  g.fillStyle = base;
+  g.fillRect(0, 0, w, h);
+  const img = g.getImageData(0, 0, w, h);
+  const d = img.data;
+  for(let i = 0; i < d.length; i += 4){
+    const n = (Math.random() - 0.5) * amount;
+    d[i] += n; d[i+1] += n; d[i+2] += n;
+  }
+  g.putImageData(img, 0, 0);
+}
+
+/* 沥青 */
+function makeAsphaltTex(){
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  noiseFill(g, 256, 256, '#33323a', 22);
+  g.globalAlpha = 0.05;
+  for(let i = 0; i < 40; i++){
+    g.fillStyle = Math.random() < 0.5 ? '#000' : '#fff';
+    g.fillRect(Math.random()*256, Math.random()*256, Math.random()*40+6, Math.random()*4+1);
+  }
+  g.globalAlpha = 1;
+  return texFromCanvas(c);
+}
+
+/* 人行道 / 广场：水泥砖 */
+function makeConcreteTex(){
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  noiseFill(g, 256, 256, '#4a4d57', 16);
+  g.strokeStyle = 'rgba(20,22,28,.55)';
+  g.lineWidth = 3;
+  for(let i = 0; i <= 4; i++){
+    const p = i * 64;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 256); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(256, p); g.stroke();
+  }
+  g.globalAlpha = 0.06;
+  g.fillStyle = '#fff';
+  for(let i = 0; i < 24; i++) g.fillRect(Math.random()*256, Math.random()*256, 20, 20);
+  g.globalAlpha = 1;
+  return texFromCanvas(c);
+}
+
+/* 楼体外墙 + 自发光窗（两张图共用同一套 UV） */
+function makeFacadeTex(){
+  const S = 512, CELLS = 4, cell = S / CELLS;
+  const cA = document.createElement('canvas'); cA.width = cA.height = S;
+  const cE = document.createElement('canvas'); cE.width = cE.height = S;
+  const a = cA.getContext('2d'), e = cE.getContext('2d');
+
+  a.fillStyle = '#767c92'; a.fillRect(0, 0, S, S);
+  e.fillStyle = '#000';    e.fillRect(0, 0, S, S);
+
+  // 楼层分隔带
+  for(let i = 0; i < CELLS; i++){
+    a.fillStyle = 'rgba(255,255,255,.06)';
+    a.fillRect(0, i * cell + cell - 12, S, 9);
+    a.fillStyle = 'rgba(0,0,0,.22)';
+    a.fillRect(0, i * cell + cell - 3, S, 3);
+  }
+  for(let i = 0; i < CELLS; i++){
+    for(let j = 0; j < CELLS; j++){
+      const x = j * cell, y = i * cell;
+      const w = cell * 0.54, h = cell * 0.42;
+      const px = x + (cell - w) / 2, py = y + cell * 0.20;
+      a.fillStyle = '#20242f';
+      a.fillRect(px - 4, py - 4, w + 8, h + 8);
+
+      const r = rnd();
+      if(r < 0.50){
+        const warm = rnd() < 0.68;
+        a.fillStyle = warm ? '#8a6a44' : '#3a5a7a';
+        a.fillRect(px, py, w, h);
+        const al = 0.55 + rnd() * 0.45;
+        e.fillStyle = warm ? `rgba(255,204,132,${al})` : `rgba(140,200,255,${al * 0.85})`;
+        e.fillRect(px, py, w, h);
+        // 窗内的一点冷/暖渐变
+        e.fillStyle = 'rgba(255,255,255,.16)';
+        e.fillRect(px, py, w, h * 0.28);
+      } else if(r < 0.74){
+        a.fillStyle = '#26324a'; a.fillRect(px, py, w, h);
+        e.fillStyle = 'rgba(46,74,110,.30)'; e.fillRect(px, py, w, h);
+      } else {
+        a.fillStyle = '#12151d'; a.fillRect(px, py, w, h);
+      }
+    }
+  }
+  return { albedo: texFromCanvas(cA), emissive: texFromCanvas(cE) };
+}
+
+/* 光斑（路灯 / 车灯地面投影） */
+function makeGlowTex(){
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,228,180,1)');
+  grd.addColorStop(0.35, 'rgba(255,190,120,.55)');
+  grd.addColorStop(1, 'rgba(255,150,80,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* 火花 */
+function makeSparkTex(){
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.3, 'rgba(255,220,150,.9)');
+  grd.addColorStop(1, 'rgba(255,140,40,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* =========================================================
+   几何合并工具（所有静态物体压成极少的 draw call）
+   ========================================================= */
+class GeoBuilder{
+  constructor(){ this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; this.n = 0; }
+  quad(p0, p1, p2, p3, n, uvs, col){
+    const b = this.n;
+    const ps = [p0, p1, p2, p3];
+    for(let i = 0; i < 4; i++){
+      const p = ps[i];
+      this.pos.push(p[0], p[1], p[2]);
+      this.nor.push(n[0], n[1], n[2]);
+      this.uv.push(uvs[i * 2], uvs[i * 2 + 1]);
+      this.col.push(col[0], col[1], col[2]);
+    }
+    this.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    this.n += 4;
+  }
+  build(){
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal',   new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('uv',       new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color',    new THREE.Float32BufferAttribute(this.col, 3));
+    g.setIndex(this.idx);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+/* 轴对齐盒子（含顶面），UV 按世界尺寸平铺 */
+function addBox(B, x0, x1, y0, y1, z0, z1, col, tile){
+  tile = tile || 4;
+  const w = x1 - x0, d = z1 - z0, h = y1 - y0;
+  const uW = w / tile, uD = d / tile, vH = h / tile;
+  B.quad([x1,y0,z0], [x1,y1,z0], [x1,y1,z1], [x1,y0,z1], [1,0,0],
+         [0,0, 0,vH, uD,vH, uD,0], col);
+  B.quad([x0,y0,z1], [x0,y1,z1], [x0,y1,z0], [x0,y0,z0], [-1,0,0],
+         [0,0, 0,vH, uD,vH, uD,0], col);
+  B.quad([x1,y0,z1], [x1,y1,z1], [x0,y1,z1], [x0,y0,z1], [0,0,1],
+         [0,0, 0,vH, uW,vH, uW,0], col);
+  B.quad([x0,y0,z0], [x0,y1,z0], [x1,y1,z0], [x1,y0,z0], [0,0,-1],
+         [0,0, 0,vH, uW,vH, uW,0], col);
+  B.quad([x0,y1,z0], [x0,y1,z1], [x1,y1,z1], [x1,y1,z0], [0,1,0],
+         [x0/tile,z0/tile, x0/tile,z1/tile, x1/tile,z1/tile, x1/tile,z0/tile], col);
+}
+
+/* 只生成四面墙（楼体用，窗户 UV 按「窗格」平铺） */
+const WIN_W = 2.7, WIN_H = 3.2;   // 一个窗格的现实尺寸（对应贴图 4x4 格 = 13.6m x 14.8m）
+function addWalls(B, x0, x1, y0, y1, z0, z1, col, ou, ov){
+  ou = ou || 0; ov = ov || 0;
+  const uW = (x1 - x0) / WIN_W, uD = (z1 - z0) / WIN_W, vH = (y1 - y0) / WIN_H;
+  const ua = ou, ub = ou + uD, uc = ou + uW;
+  const va = ov, vb = ov + vH;
+  B.quad([x1,y0,z0], [x1,y1,z0], [x1,y1,z1], [x1,y0,z1], [1,0,0],
+         [ua,va, ua,vb, ub,vb, ub,va], col);
+  B.quad([x0,y0,z1], [x0,y1,z1], [x0,y1,z0], [x0,y0,z0], [-1,0,0],
+         [ua,va, ua,vb, ub,vb, ub,va], col);
+  B.quad([x1,y0,z1], [x1,y1,z1], [x0,y1,z1], [x0,y0,z1], [0,0,1],
+         [ua,va, ua,vb, uc,vb, uc,va], col);
+  B.quad([x0,y0,z0], [x0,y1,z0], [x1,y1,z0], [x1,y0,z0], [0,0,-1],
+         [ua,va, ua,vb, uc,vb, uc,va], col);
+}
+
+/* =========================================================
+   城市参数
+   ========================================================= */
+const GRID      = 12;                    // 12 x 12 个街区
+const PITCH     = 92;                    // 相邻道路中心距
+const ROAD_W    = 22;                    // 车行道宽度（双向四车道）
+const CITY_HALF = GRID * PITCH / 2;      // 552
+const LOT_HALF  = (PITCH - ROAD_W) / 2;  // 35：街区半径（含人行道）
+const SW        = 5.5;                   // 人行道宽度
+const BUILD_HALF = LOT_HALF - SW;        // 29.5：可建范围半径
+const LIMIT     = CITY_HALF + 16;        // 玩家硬边界
+const AREA_KM2  = (GRID * PITCH) ** 2 / 1e6;
+
+const lineCoord = (k)=> -CITY_HALF + k * PITCH;
+
+/* 街区索引（用于探索迷雾） */
+function blockKey(x, z){
+  const i = Math.floor((x + CITY_HALF) / PITCH);
+  const j = Math.floor((z + CITY_HALF) / PITCH);
+  if(i < 0 || j < 0 || i >= GRID || j >= GRID) return -1;
+  return i * GRID + j;
+}
+
+/* =========================================================
+   城市生成
+   ========================================================= */
+const facadeB   = new GeoBuilder();   // 楼体（带窗）
+const roofB     = new GeoBuilder();   // 屋顶 / 女儿墙 / 空调机组
+const slabB     = new GeoBuilder();   // 人行道 / 广场 / 草地
+const markB     = new GeoBuilder();   // 路面标线
+const propsB    = new GeoBuilder();   // 护栏 / 台阶等杂项
+const buildings = [];                 // 碰撞用 AABB
+const neonList  = [];                 // 霓虹招牌
+const lampList  = [];                 // 路灯
+const treeList  = [];                 // 树
+const parkedList = [];                // 停放车辆
+
+const NEON_COLORS = [0xff4d8d, 0x4de1ff, 0xffd24d, 0x9d6bff, 0x4dffa8, 0xff7a4d];
+const WHITE  = [0.95, 0.95, 0.92];
+const YELLOW = [0.95, 0.72, 0.22];
+
+/* ---------- 路面标线 ---------- */
+// along='z' 表示路沿 z 方向延伸（a=x, b=z）；along='x' 反之
+function markQuad(a0, a1, b0, b1, along, col){
+  const y = 0.02;
+  let p0, p1, p2, p3;
+  if(along === 'z'){
+    p0 = [a0, y, b0]; p1 = [a0, y, b1]; p2 = [a1, y, b1]; p3 = [a1, y, b0];
+  } else {
+    p0 = [b0, y, a0]; p1 = [b0, y, a1]; p2 = [b1, y, a1]; p3 = [b1, y, a0];
+  }
+  markB.quad(p0, p1, p2, p3, [0,1,0], [0,0, 0,1, 1,1, 1,0], col);
+}
+
+function buildMarkings(){
+  for(let k = 0; k <= GRID; k++){
+    const lc = lineCoord(k);
+    for(let s = 0; s < GRID; s++){
+      const a = lineCoord(s) + ROAD_W / 2 + 3.2;
+      const b = lineCoord(s + 1) - ROAD_W / 2 - 3.2;
+      if(b - a < 4) continue;
+
+      for(const along of ['z', 'x']){
+        // 双黄中线
+        for(const off of [-0.42, 0.42]){
+          markQuad(lc + off - 0.09, lc + off + 0.09, a, b, along, YELLOW);
+        }
+        // 车道白虚线（±5.6）
+        for(const off of [-5.6, 5.6]){
+          for(let p = a; p < b - 4; p += 8){
+            markQuad(lc + off - 0.09, lc + off + 0.09, p, Math.min(b, p + 4), along, WHITE);
+          }
+        }
+        // 路缘实线
+        for(const off of [-10.3, 10.3]){
+          markQuad(lc + off - 0.08, lc + off + 0.08, a, b, along, WHITE);
+        }
+      }
+    }
+  }
+
+  // 斑马线：一半路口画，省顶点
+  for(let i = 0; i <= GRID; i++){
+    for(let j = 0; j <= GRID; j++){
+      if((i + j) % 2) continue;
+      const cx = lineCoord(i), cz = lineCoord(j);
+      for(const d of [-1, 1]){
+        // 沿 z 的路口两端（横跨 x 方向）
+        const zc = cz + d * (ROAD_W / 2 + 2.2);
+        for(let x = cx - ROAD_W / 2 + 1.4; x < cx + ROAD_W / 2 - 1.2; x += 1.7){
+          markQuad(x, x + 0.85, zc - 2.0, zc + 2.0, 'z', WHITE);
+        }
+        // 沿 x 的路口两端（横跨 z 方向）
+        const xc = cx + d * (ROAD_W / 2 + 2.2);
+        for(let z = cz - ROAD_W / 2 + 1.4; z < cz + ROAD_W / 2 - 1.2; z += 1.7){
+          markQuad(z, z + 0.85, xc - 2.0, xc + 2.0, 'x', WHITE);
+        }
+      }
+    }
+  }
+}
+
+/* ---------- 建筑 ---------- */
+function splitRect(x0, x1, z0, z1, depth, out){
+  const w = x1 - x0, d = z1 - z0;
+  if(depth <= 0 || (w < 30 && d < 30)){ out.push([x0, x1, z0, z1]); return; }
+  const t = 0.42 + rnd() * 0.16;
+  if(w >= d){
+    const m = x0 + w * t;
+    splitRect(x0, m, z0, z1, depth - 1, out);
+    splitRect(m, x1, z0, z1, depth - 1, out);
+  } else {
+    const m = z0 + d * t;
+    splitRect(x0, x1, z0, m, depth - 1, out);
+    splitRect(x0, x1, m, z1, depth - 1, out);
+  }
+}
+
+const FACADE_TINTS = [
+  [0.60,0.64,0.76],[0.74,0.64,0.62],[0.50,0.57,0.70],
+  [0.66,0.60,0.78],[0.54,0.64,0.68],[0.80,0.74,0.68]
+];
+
+function makeBuildings(cx, cz, d){
+  const rects = [];
+  splitRect(cx - BUILD_HALF, cx + BUILD_HALF, cz - BUILD_HALF, cz + BUILD_HALF, RI(1, 2), rects);
+
+  for(const [x0, x1, z0, z1] of rects){
+    const inset = R(0.8, 2.8);
+    const bx0 = x0 + inset, bx1 = x1 - inset, bz0 = z0 + inset, bz1 = z1 - inset;
+    if(bx1 - bx0 < 9 || bz1 - bz0 < 9) continue;
+
+    let h;
+    if(d < 0.34)      h = R(32, 88) * (1 - d * 0.35);
+    else if(d < 0.70) h = R(14, 40);
+    else              h = R(7, 19);
+    if(rnd() < 0.12) h *= 0.55;
+
+    const y0 = 0.18;
+    const tint = pick(FACADE_TINTS).map(v => v * R(0.9, 1.12));
+    const ou = RI(0, 3), ov = RI(0, 3);   // 随机 UV 偏移：避免整条街窗户花纹完全对齐
+    addWalls(facadeB, bx0, bx1, y0, y0 + h, bz0, bz1, tint, ou, ov);
+
+    // 檐口
+    addBox(roofB, bx0 - 0.22, bx1 + 0.22, y0 + h, y0 + h + 0.55, bz0 - 0.22, bz1 + 0.22,
+           [0.26, 0.27, 0.32], 4);
+    // 屋顶设备
+    if(rnd() < 0.65){
+      const n = RI(1, 3);
+      for(let i = 0; i < n; i++){
+        const w = R(1.6, 4.2), dp = R(1.6, 4.2), hh = R(0.6, 2.2);
+        const px = R(bx0 + 2, bx1 - 2 - w), pz = R(bz0 + 2, bz1 - 2 - dp);
+        addBox(roofB, px, px + w, y0 + h + 0.55, y0 + h + 0.55 + hh, pz, pz + dp,
+               [0.30, 0.31, 0.36], 3);
+      }
+    }
+
+    // 高楼退台
+    if(h > 42 && rnd() < 0.55){
+      const t = R(4, 7);
+      const h2 = R(10, 26);
+      const tint2 = tint.map(v => v * 0.94);
+      addWalls(facadeB, bx0 + t, bx1 - t, y0 + h + 0.55, y0 + h + 0.55 + h2, bz0 + t, bz1 - t, tint2, ou + 1, ov + 1);
+      addBox(roofB, bx0 + t - 0.2, bx1 - t + 0.2, y0 + h + 0.55 + h2, y0 + h + 0.55 + h2 + 0.45,
+             bz0 + t - 0.2, bz1 - t + 0.2, [0.26, 0.27, 0.32], 4);
+    }
+
+    buildings.push({ x0: bx0 - 0.25, x1: bx1 + 0.25, z0: bz0 - 0.25, z1: bz1 + 0.25, h: y0 + h });
+
+    // 霓虹招牌
+    if(rnd() < 0.55) addNeon(bx0, bx1, bz0, bz1, y0, h);
+  }
+}
+
+function addNeon(bx0, bx1, bz0, bz1, y0, h){
+  const face = RI(0, 3);
+  const yc = y0 + R(4, Math.max(5, Math.min(h - 2, 26)));
+  const col = pick(NEON_COLORS);
+  let x, z, sx, sz;
+  if(face === 0){ x = R(bx0 + 2, bx1 - 2); z = bz1 + 0.18; sx = R(2.4, 6); sz = 0.16; }
+  else if(face === 1){ x = R(bx0 + 2, bx1 - 2); z = bz0 - 0.18; sx = R(2.4, 6); sz = 0.16; }
+  else if(face === 2){ x = bx1 + 0.18; z = R(bz0 + 2, bz1 - 2); sx = 0.16; sz = R(2.4, 6); }
+  else { x = bx0 - 0.18; z = R(bz0 + 2, bz1 - 2); sx = 0.16; sz = R(2.4, 6); }
+  const vertical = rnd() < 0.35;
+  const sy = vertical ? R(4, 12) : R(0.7, 2.4);
+  neonList.push({ x, y: yc, z, sx: vertical ? 1.5 : sx, sy, sz: vertical ? 1.5 : sz, col });
+}
+
+/* ---------- 路灯位置 ---------- */
+function addLampsForRoad(along, lc){
+  const step = 46;
+  let side = 1;
+  for(let s = -CITY_HALF + 20; s <= CITY_HALF - 20; s += step){
+    side = -side;
+    const off = side * (ROAD_W / 2 - 0.9);
+    let x, z, ax, az;   // 灯臂朝向路中心
+    if(along === 'z'){
+      x = lc + off; z = s; ax = -side; az = 0;
+    } else {
+      x = s; z = lc + off; ax = 0; az = -side;
+    }
+    lampList.push({ x, z, ang: Math.atan2(-az, ax) });
+  }
+}
+
+/* ---------- 停放车辆 ---------- */
+function addParkedForRoad(along, lc){
+  for(let s = -CITY_HALF + 30; s <= CITY_HALF - 30; s += 84){
+    for(const side of [-1, 1]){
+      if(rnd() < 0.55) continue;
+      const off = side * (ROAD_W / 2 - 1.5);
+      const x = along === 'z' ? lc + off : s + R(-6, 6);
+      const z = along === 'z' ? s + R(-6, 6) : lc + off;
+      const rot = along === 'z' ? (rnd() < 0.5 ? 0 : Math.PI) : (rnd() < 0.5 ? Math.PI/2 : -Math.PI/2);
+      parkedList.push({ x, z, rot, col: pick([0x8c93a3, 0x3d4a63, 0x6b3a44, 0xd9dde4, 0x25405c, 0x4a5a3c, 0x2b2f3a]) });
+    }
+  }
+}
+
+/* ---------- 生成整座城市 ---------- */
+function buildCity(){
+  // 1. 街区
+  for(let i = 0; i < GRID; i++){
+    for(let j = 0; j < GRID; j++){
+      const cx = lineCoord(i) + PITCH / 2;
+      const cz = lineCoord(j) + PITCH / 2;
+      const d = Math.hypot(cx, cz) / CITY_HALF;
+
+      // 人行道台（整块）
+      addBox(slabB, cx - LOT_HALF, cx + LOT_HALF, 0, 0.18, cz - LOT_HALF, cz + LOT_HALF,
+             [0.88, 0.88, 0.94], 3.2);
+
+      let kind = 'build';
+      if(d > 0.58 && rnd() < 0.20) kind = 'park';
+      else if(d > 0.45 && rnd() < 0.12) kind = 'lot';
+
+      if(kind === 'park'){
+        addBox(slabB, cx - BUILD_HALF, cx + BUILD_HALF, 0.18, 0.26, cz - BUILD_HALF, cz + BUILD_HALF,
+               [0.34, 0.52, 0.34], 3);
+        const n = RI(9, 17);
+        for(let t = 0; t < n; t++){
+          treeList.push({ x: cx + R(-BUILD_HALF + 2, BUILD_HALF - 2),
+                          z: cz + R(-BUILD_HALF + 2, BUILD_HALF - 2),
+                          s: R(0.75, 1.55) });
+        }
+        continue;
+      }
+      if(kind === 'lot'){
+        addBox(slabB, cx - BUILD_HALF, cx + BUILD_HALF, 0.18, 0.21, cz - BUILD_HALF, cz + BUILD_HALF,
+               [0.17, 0.18, 0.21], 3);
+        const rows = RI(2, 4);
+        for(let r = 0; r < rows; r++){
+          for(let c = 0; c < 5; c++){
+            if(rnd() < 0.45) continue;
+            parkedList.push({
+              x: cx - BUILD_HALF + 5 + c * 11,
+              z: cz - BUILD_HALF + 6 + r * 12,
+              rot: Math.PI / 2,
+              col: pick([0x8c93a3, 0x3d4a63, 0x6b3a44, 0xd9dde4, 0x25405c, 0x4a5a3c, 0x2b2f3a])
+            });
+          }
+        }
+        continue;
+      }
+
+      makeBuildings(cx, cz, d);
+    }
+  }
+
+  // 2. 标线
+  buildMarkings();
+
+  // 3. 路灯 / 停放车辆（每条路一次）
+  for(let k = 0; k <= GRID; k++){
+    addLampsForRoad('z', lineCoord(k));
+    addLampsForRoad('x', lineCoord(k));
+    addParkedForRoad('z', lineCoord(k));
+    addParkedForRoad('x', lineCoord(k));
+  }
+
+  // 4. 外圈护栏（墙体 + 立柱）
+  const W = CITY_HALF + 14;
+  for(const s of [-1, 1]){
+    addBox(propsB, -W - 0.6, W + 0.6, 0, 1.15, s * W - 0.6, s * W + 0.6, [0.42, 0.44, 0.5], 3);
+    addBox(propsB, s * W - 0.6, s * W + 0.6, 0, 1.15, -W - 0.6, W + 0.6, [0.42, 0.44, 0.5], 3);
+  }
+}
+
+buildCity();
+
+/* ---------- 建网格 ---------- */
+const asphaltTex = makeAsphaltTex();
+const concreteTex = makeConcreteTex();
+const facadeTex = makeFacadeTex();
+const glowTex = makeGlowTex();
+const sparkTex = makeSparkTex();
+
+// 城市底的沥青（整块）
+const groundMat = new THREE.MeshStandardMaterial({ map: asphaltTex, color: 0xffffff, roughness: 0.93, metalness: 0.05 });
+asphaltTex.repeat.set(120, 120);
+const cityGround = new THREE.Mesh(new THREE.PlaneGeometry(GRID * PITCH + 60, GRID * PITCH + 60), groundMat);
+cityGround.rotation.x = -Math.PI / 2;
+cityGround.receiveShadow = true;
+cityGround.frustumCulled = false;
+scene.add(cityGround);
+
+// 郊外大地
+const outerMat = new THREE.MeshStandardMaterial({ color: 0x0e1420, roughness: 1 });
+const outer = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), outerMat);
+outer.rotation.x = -Math.PI / 2;
+outer.position.y = -0.08;
+outer.frustumCulled = false;
+scene.add(outer);
+
+// 人行道 / 草地
+const slabMat = new THREE.MeshStandardMaterial({ map: concreteTex, vertexColors: true, roughness: 0.9, metalness: 0.02 });
+concreteTex.repeat.set(1, 1);
+const slabMesh = new THREE.Mesh(slabB.build(), slabMat);
+slabMesh.receiveShadow = true;
+slabMesh.frustumCulled = false;
+scene.add(slabMesh);
+
+// 楼体
+const facadeMat = new THREE.MeshStandardMaterial({
+  map: facadeTex.albedo,
+  emissiveMap: facadeTex.emissive,
+  emissive: 0xffffff,
+  emissiveIntensity: 0.9,
+  vertexColors: true,
+  roughness: 0.72,
+  metalness: 0.18
+});
+const facadeMesh = new THREE.Mesh(facadeB.build(), facadeMat);
+facadeMesh.castShadow = true;
+facadeMesh.receiveShadow = true;
+facadeMesh.frustumCulled = false;
+scene.add(facadeMesh);
+
+// 屋顶
+const roofMat = new THREE.MeshStandardMaterial({ color: 0xa8a8b2, vertexColors: true, roughness: 0.95 });
+const roofMesh = new THREE.Mesh(roofB.build(), roofMat);
+roofMesh.castShadow = true;
+roofMesh.receiveShadow = true;
+roofMesh.frustumCulled = false;
+scene.add(roofMesh);
+
+// 路面标线
+const markMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 });
+const markMesh = new THREE.Mesh(markB.build(), markMat);
+markMesh.frustumCulled = false;
+scene.add(markMesh);
+
+// 护栏
+const propsMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 });
+const propsMesh = new THREE.Mesh(propsB.build(), propsMat);
+propsMesh.castShadow = true;
+propsMesh.receiveShadow = true;
+propsMesh.frustumCulled = false;
+scene.add(propsMesh);
+
+/* ---------- 霓虹招牌（实例化） ---------- */
+if(neonList.length){
+  const neonGeo = new THREE.BoxGeometry(1, 1, 1);
+  const neonMat = new THREE.MeshBasicMaterial({ toneMapped: false });
+  const neonIM = new THREE.InstancedMesh(neonGeo, neonMat, neonList.length);
+  neonIM.frustumCulled = false;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  neonList.forEach((n, i) => {
+    v.set(n.x, n.y, n.z); s.set(n.sx, n.sy, n.sz);
+    m4.compose(v, q, s);
+    neonIM.setMatrixAt(i, m4);
+    neonIM.setColorAt(i, new THREE.Color(n.col));
+  });
+  neonIM.instanceMatrix.needsUpdate = true;
+  if(neonIM.instanceColor) neonIM.instanceColor.needsUpdate = true;
+  scene.add(neonIM);
+}
+
+/* ---------- 路灯（杆 + 灯头 + 地面光斑） ---------- */
+{
+  const poleB = new GeoBuilder();
+  // 杆
+  addBox(poleB, -0.11, 0.11, 0, 8.2, -0.11, 0.11, [1,1,1], 2);
+  // 横臂（朝 +x）
+  addBox(poleB, 0, 3.0, 7.9, 8.1, -0.09, 0.09, [1,1,1], 2);
+  // 灯罩
+  addBox(poleB, 2.5, 3.3, 7.6, 8.0, -0.24, 0.24, [1,1,1], 2);
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: 0.7, metalness: 0.55 });
+  const poleIM = new THREE.InstancedMesh(poleB.build(), poleMat, lampList.length);
+  poleIM.frustumCulled = false;
+  poleIM.castShadow = false;
+
+  const bulbGeo = new THREE.BoxGeometry(0.85, 0.14, 0.5);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false });
+  const bulbIM = new THREE.InstancedMesh(bulbGeo, bulbMat, lampList.length);
+  bulbIM.frustumCulled = false;
+
+  const poolGeo = new THREE.PlaneGeometry(13, 13);
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: glowTex, transparent: true, opacity: 0.28, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false
+  });
+  const poolIM = new THREE.InstancedMesh(poolGeo, poolMat, lampList.length);
+  poolIM.frustumCulled = false;
+
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const qPool = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -Math.PI/2);
+  const v = new THREE.Vector3(), s1 = new THREE.Vector3(1,1,1);
+
+  lampList.forEach((l, i) => {
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0), l.ang);
+    v.set(l.x, 0, l.z);
+    m4.compose(v, q, s1);
+    poleIM.setMatrixAt(i, m4);
+
+    // 灯头位置 = 杆位置 + 旋转后的 (2.9, 7.8, 0)
+    const lx = l.x + Math.cos(l.ang) * 2.9;
+    const lz = l.z - Math.sin(l.ang) * 2.9;
+    v.set(lx, 7.78, lz);
+    m4.compose(v, q, s1);
+    bulbIM.setMatrixAt(i, m4);
+
+    v.set(lx, 0.03, lz);
+    m4.compose(v, qPool, s1);
+    poolIM.setMatrixAt(i, m4);
+  });
+  poleIM.instanceMatrix.needsUpdate = true;
+  bulbIM.instanceMatrix.needsUpdate = true;
+  poolIM.instanceMatrix.needsUpdate = true;
+  scene.add(poleIM, bulbIM, poolIM);
+}
+
+/* ---------- 树 ---------- */
+if(treeList.length){
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 2.6, 6);
+  trunkGeo.translate(0, 1.3, 0);
+  const leafGeo = new THREE.ConeGeometry(1.75, 5.2, 7);
+  leafGeo.translate(0, 4.4, 0);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3f2d1f, roughness: 1 });
+  const leafMat  = new THREE.MeshStandardMaterial({ color: 0x2e5a3a, roughness: 0.9, flatShading: true });
+  const trunkIM = new THREE.InstancedMesh(trunkGeo, trunkMat, treeList.length);
+  const leafIM  = new THREE.InstancedMesh(leafGeo,  leafMat,  treeList.length);
+  trunkIM.frustumCulled = leafIM.frustumCulled = false;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  treeList.forEach((t, i) => {
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0), rnd() * TAU);
+    v.set(t.x, 0.24, t.z);
+    s.set(t.s, t.s * R(0.85, 1.2), t.s);
+    m4.compose(v, q, s);
+    trunkIM.setMatrixAt(i, m4);
+    leafIM.setMatrixAt(i, m4);
+  });
+  trunkIM.instanceMatrix.needsUpdate = true;
+  leafIM.instanceMatrix.needsUpdate = true;
+  trunkIM.castShadow = leafIM.castShadow = true;
+  scene.add(trunkIM, leafIM);
+}
+
+/* ---------- 停放车辆（实例化） ---------- */
+if(parkedList.length){
+  const B = new GeoBuilder();
+  addBox(B, -0.92, 0.92, 0.34, 0.96, -2.05, 2.05, [1,1,1], 2);
+  addBox(B, -0.82, 0.82, 0.96, 1.42, -1.15, 0.85, [0.22,0.26,0.33], 2);
+  for(const wx of [-0.95, 0.95]){
+    for(const wz of [-1.35, 1.35]){
+      addBox(B, wx - 0.14, wx + 0.14, 0.0, 0.7, wz - 0.34, wz + 0.34, [0.1,0.1,0.12], 2);
+    }
+  }
+  const geo = B.build();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0.45 });
+  const im = new THREE.InstancedMesh(geo, mat, parkedList.length);
+  im.frustumCulled = false;
+  im.castShadow = true;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(1,1,1);
+  parkedList.forEach((p, i) => {
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0), p.rot);
+    v.set(p.x, 0.0, p.z);
+    m4.compose(v, q, s);
+    im.setMatrixAt(i, m4);
+    im.setColorAt(i, new THREE.Color(p.col));
+  });
+  im.instanceMatrix.needsUpdate = true;
+  if(im.instanceColor) im.instanceColor.needsUpdate = true;
+  scene.add(im);
+}
+
+/* ---------- 远景天际线 ---------- */
+{
+  const N = 96;
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const im = new THREE.InstancedMesh(geo, mat, N);
+  im.frustumCulled = false;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  for(let i = 0; i < N; i++){
+    const ang = (i / N) * TAU + R(-0.03, 0.03);
+    const rad = R(720, 1250);
+    const h = R(30, 150);
+    v.set(Math.cos(ang) * rad, h / 2 - 6, Math.sin(ang) * rad);
+    s.set(R(24, 60), h, R(24, 60));
+    q.setFromAxisAngle(new THREE.Vector3(0,1,0), R(0, TAU));
+    m4.compose(v, q, s);
+    im.setMatrixAt(i, m4);
+    im.setColorAt(i, new THREE.Color().setHSL(0.66 + R(-0.03, 0.03), 0.42, 0.055 + R(0, 0.03)));
+  }
+  im.instanceMatrix.needsUpdate = true;
+  if(im.instanceColor) im.instanceColor.needsUpdate = true;
+  scene.add(im);
+}
+
+/* =========================================================
+   玩家车辆
+   ========================================================= */
+function buildCar(bodyColor){
+  const g = new THREE.Group();
+
+  const paint = new THREE.MeshStandardMaterial({
+    color: bodyColor, roughness: 0.34, metalness: 0.52,
+    emissive: new THREE.Color(bodyColor).multiplyScalar(0.20)
+  });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x12141a, roughness: 0.8, metalness: 0.3 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x18283a, roughness: 0.08, metalness: 0.9 });
+  const tyreMat = new THREE.MeshStandardMaterial({ color: 0x0e0f13, roughness: 0.95 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc4cedb, roughness: 0.3, metalness: 0.9 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 4.4), paint);
+  body.position.y = 0.72; body.castShadow = true; g.add(body);
+
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.32, 1.35), paint);
+  nose.position.set(0, 0.56, 2.15); nose.castShadow = true; g.add(nose);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.6, 2.0), glass);
+  cabin.position.set(0, 1.28, -0.28); cabin.castShadow = true; g.add(cabin);
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.15, 1.5), paint);
+  roof.position.set(0, 1.6, -0.35); roof.castShadow = true; g.add(roof);
+
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.1, 0.5), dark);
+  wing.position.set(0, 1.22, -2.0); g.add(wing);
+  for(const sx of [-0.76, 0.76]){
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.1), dark);
+    st.position.set(sx, 1.0, -2.0); g.add(st);
+  }
+
+  const wheelGeo = new THREE.CylinderGeometry(0.43, 0.43, 0.33, 14);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const rimGeo = new THREE.CylinderGeometry(0.235, 0.235, 0.35, 10);
+  rimGeo.rotateZ(Math.PI / 2);
+
+  const wheels = [], steerPivots = [];
+  [[-0.97, 1.48], [0.97, 1.48], [-0.97, -1.48], [0.97, -1.48]].forEach(([x, z], i) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 0.43, z);
+    g.add(pivot);
+    const w = new THREE.Mesh(wheelGeo, tyreMat);
+    w.castShadow = true; pivot.add(w);
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    pivot.add(rim);
+    wheels.push(w);
+    if(i < 2) steerPivots.push(pivot);
+  });
+
+  const headGeo = new THREE.BoxGeometry(0.5, 0.15, 0.1);
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0cc, emissiveIntensity: 3.4 });
+  for(const sx of [-0.6, 0.6]){
+    const hl = new THREE.Mesh(headGeo, headMat);
+    hl.position.set(sx, 0.62, 2.78); g.add(hl);
+  }
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff1a08, emissiveIntensity: 3.2 });
+  for(const sx of [-0.66, 0.66]){
+    const tl = new THREE.Mesh(headGeo, tailMat);
+    tl.position.set(sx, 0.76, -2.2); g.add(tl);
+  }
+
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.5, 4.9),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.03;
+  g.add(shadow);
+
+  g.userData.wheels = wheels;
+  g.userData.steerPivots = steerPivots;
+  g.userData.tailMat = tailMat;
+  return g;
+}
+
+const playerCar = buildCar(0xff5a2d);
+playerCar.rotation.order = 'YXZ';
+scene.add(playerCar);
+
+// 车身周围的柔和环境光：避免夜里车陷在一块纯黑路面里
+const carGlow = new THREE.PointLight(0xffd2a8, 7, 17, 2);
+carGlow.position.set(0, 0.75, -2.7);
+playerCar.add(carGlow);
+
+// 车头灯（真实聚光）
+const headlight = new THREE.SpotLight(0xfff0d0, 110, 90, 0.6, 0.75, 1.5);
+headlight.position.set(0, 1.0, 2.4);
+headlight.target.position.set(0, 0.0, 34);
+playerCar.add(headlight, headlight.target);
+
+/* =========================================================
+   NPC 交通车
+   ========================================================= */
+const NPC_N = 16;
+const npcs = [];
+const NPC_COLORS = [0x3d7bd6, 0xe8c33a, 0xd8d8dc, 0x2fb37a, 0x8f52d1, 0xcf3f52, 0x2b3a4a, 0x9aa4b2];
+
+function lineAfter(s, dir){
+  const base = (s + CITY_HALF) / PITCH;
+  const k = dir > 0 ? Math.floor(base + 1e-6) + 1 : Math.ceil(base - 1e-6) - 1;
+  return lineCoord(k);
+}
+function npcPose(n){
+  if(n.axis === 'z'){
+    const lx = lineCoord(n.line);
+    const lat = (n.dir > 0 ? -1 : 1) * (n.lane === 0 ? 2.9 : 7.4);
+    return { x: lx + lat, z: n.s, heading: n.dir > 0 ? 0 : Math.PI };
+  }
+  const lz = lineCoord(n.line);
+  const lat = (n.dir > 0 ? 1 : -1) * (n.lane === 0 ? 2.9 : 7.4);
+  return { x: n.s, z: lz + lat, heading: n.dir > 0 ? Math.PI / 2 : -Math.PI / 2 };
+}
+
+for(let i = 0; i < NPC_N; i++){
+  const car = buildCar(NPC_COLORS[i % NPC_COLORS.length]);
+  car.rotation.order = 'YXZ';
+  car.traverse(o => { o.castShadow = false; });
+  scene.add(car);
+  const axis = rnd() < 0.5 ? 'z' : 'x';
+  const n = {
+    car, axis, line: RI(1, GRID - 1), dir: rnd() < 0.5 ? 1 : -1,
+    lane: rnd() < 0.5 ? 0 : 1, s: R(-CITY_HALF + 40, CITY_HALF - 40),
+    speed: R(8, 15), target: R(9, 16)
+  };
+  n.turnAt = lineAfter(n.s, n.dir);
+  const p = npcPose(n);
+  car.position.set(p.x, 0, p.z);
+  car.rotation.y = p.heading;
+  npcs.push(n);
+}
+
+/* =========================================================
+   音效
+   ========================================================= */
+class EngineAudio{
+  constructor(){ this.ctx = null; this.ready = false; this.volume = 0.7; this.muted = false; }
+  init(){
+    if(this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    const c = this.ctx = new AC();
+
+    this.master = c.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(c.destination);
+
+    this.o1 = c.createOscillator(); this.o1.type = 'sawtooth'; this.o1.frequency.value = 55;
+    this.o2 = c.createOscillator(); this.o2.type = 'square';   this.o2.frequency.value = 27.5;
+    this.flt = c.createBiquadFilter();
+    this.flt.type = 'lowpass'; this.flt.frequency.value = 700; this.flt.Q.value = 6;
+    this.eg = c.createGain(); this.eg.gain.value = 0.1;
+    this.o1.connect(this.flt); this.o2.connect(this.flt);
+    this.flt.connect(this.eg); this.eg.connect(this.master);
+    this.o1.start(); this.o2.start();
+
+    // 风噪
+    const len = c.sampleRate * 2;
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.wind = c.createBufferSource();
+    this.wind.buffer = buf; this.wind.loop = true;
+    this.windFlt = c.createBiquadFilter();
+    this.windFlt.type = 'bandpass'; this.windFlt.frequency.value = 900; this.windFlt.Q.value = 0.7;
+    this.windGain = c.createGain(); this.windGain.gain.value = 0;
+    this.wind.connect(this.windFlt); this.windFlt.connect(this.windGain); this.windGain.connect(this.master);
+    this.wind.start();
+
+    this.ready = true;
+    this.applyVolume();
+  }
+  applyVolume(){
+    if(!this.ready) return;
+    const v = this.muted ? 0 : this.volume;
+    this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1);
+  }
+  setVolume(v){ this.volume = v; this.applyVolume(); }
+  setMuted(m){ this.muted = m; this.applyVolume(); }
+  resume(){ if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  setSpeed(p, load){
+    if(!this.ready) return;
+    const f = 44 + p * 132;
+    const t = this.ctx.currentTime;
+    this.o1.frequency.setTargetAtTime(f, t, 0.07);
+    this.o2.frequency.setTargetAtTime(f * 0.5, t, 0.07);
+    this.flt.frequency.setTargetAtTime(380 + p * 1650 + load * 500, t, 0.09);
+    this.eg.gain.setTargetAtTime(0.055 + p * 0.075, t, 0.1);
+    this.windGain.gain.setTargetAtTime(Math.min(0.1, Math.max(0, p - 0.35) * 0.12), t, 0.2);
+    this.windFlt.frequency.setTargetAtTime(600 + p * 1400, t, 0.2);
+  }
+  hit(power){
+    if(!this.ready || this.muted) return;
+    const c = this.ctx, t = c.currentTime;
+    const dur = 0.45;
+    const buf = c.createBuffer(1, c.sampleRate * dur, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.2);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 300; bp.Q.value = 0.8;
+    const gn = c.createGain(); gn.gain.value = 0.35 + power * 0.4;
+    src.connect(bp); bp.connect(gn); gn.connect(c.destination);
+    src.start(t);
+  }
+  shift(){
+    if(!this.ready || this.muted) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'square';
+    const g = c.createGain();
+    o.frequency.setValueAtTime(190, t);
+    o.frequency.exponentialRampToValueAtTime(74, t + 0.07);
+    g.gain.setValueAtTime(0.055, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + 0.12);
+  }
+  chime(){
+    if(!this.ready || this.muted) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sine';
+    const g = c.createGain();
+    o.frequency.setValueAtTime(760, t);
+    o.frequency.exponentialRampToValueAtTime(1320, t + 0.1);
+    g.gain.setValueAtTime(0.05, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + 0.26);
+  }
+}
+const audio = new EngineAudio();
+
+/* =========================================================
+   状态
+   ========================================================= */
+const GEARS = [
+  { label: 'R', dir: -1, top: 22, accel: 16, brake: 40 },
+  { label: 'N', dir:  0, top:  0, accel:  0, brake: 46 },
+  { label: '1', dir:  1, top: 22, accel: 42, brake: 46 },
+  { label: '2', dir:  1, top: 38, accel: 32, brake: 46 },
+  { label: '3', dir:  1, top: 54, accel: 24, brake: 46 },
+  { label: '4', dir:  1, top: 66, accel: 18, brake: 46 },
+  { label: '5', dir:  1, top: 78, accel: 13, brake: 46 }
+];
+const MAX_SPEED = 78;      // 单位/秒 ≈ 281 km/h
+const KMH = 3.6;
+const START_SPEED = 27.8;
+
+const G = {
+  state: 'ready',        // ready | playing | paused
+  x: -2.9, z: 30, heading: 0,
+  speed: 0, steer: 0,
+  gear: 3,
+  reverse: false,
+  dist: 0, top: 0,
+  visited: new Set(),
+  onSide: false,
+  shake: 0,
+  hitCd: 0,
+  exploreT: 0
+};
+
+const SPAWN = { x: -2.9, z: 30, heading: 0 };
+
+function resetVisit(){
+  G.visited.clear();
+  // 出生点附近点亮 5x5
+  const ci = Math.floor((G.x + CITY_HALF) / PITCH);
+  const cj = Math.floor((G.z + CITY_HALF) / PITCH);
+  for(let i = ci - 1; i <= ci + 1; i++){
+    for(let j = cj - 1; j <= cj + 1; j++){
+      if(i >= 0 && j >= 0 && i < GRID && j < GRID) G.visited.add(i * GRID + j);
+    }
+  }
+}
+
+/* =========================================================
+   输入
+   ========================================================= */
+const keys = Object.create(null);
+let steerSens = 1;
+
+window.addEventListener('keydown', e => {
+  const k = e.key === ' ' ? 'space' : e.key.toLowerCase();
+  keys[k] = true;
+  if(['arrowup','arrowdown','arrowleft','arrowright','space'].includes(k)) e.preventDefault();
+  if(e.repeat) return;
+  if(k === 'p' || k === 'escape') togglePause();
+  if(k === 'r') toggleReverse();
+  if(k === 'c') cycleCamera();
+  if(k === 'm') toggleSound();
+});
+window.addEventListener('keyup', e => {
+  const k = e.key === ' ' ? 'space' : e.key.toLowerCase();
+  keys[k] = false;
+});
+window.addEventListener('blur', () => {
+  for(const k in keys) keys[k] = false;
+  if(G.state === 'playing') setPaused(true);
+});
+
+// 触屏
+const isTouch = matchMedia('(pointer:coarse)').matches;
+if(isTouch){
+  document.getElementById('touch').classList.add('on');
+  document.querySelectorAll('.tbtn[data-k]').forEach(btn => {
+    const key = btn.dataset.k;
+    const on  = e => { e.preventDefault(); keys[key] = true;  btn.classList.add('act'); };
+    const off = e => { e.preventDefault(); keys[key] = false; btn.classList.remove('act'); };
+    btn.addEventListener('touchstart', on, { passive: false });
+    btn.addEventListener('touchend', off, { passive: false });
+    btn.addEventListener('touchcancel', off, { passive: false });
+    btn.addEventListener('mousedown', on);
+    btn.addEventListener('mouseup', off);
+    btn.addEventListener('mouseleave', off);
+  });
+}
+
+/* =========================================================
+   驾驶模型（无漂移：速度始终沿车头方向）
+   ========================================================= */
+const ACCEL_LAT = 30;    // 横向加速度上限，决定不同车速的转弯半径
+
+function gearTop(){ return GEARS[G.gear].top; }
+
+function autoShift(){
+  if(G.reverse) return;
+  let idx = clamp(G.gear, 2, 6);
+  const sp = Math.abs(G.speed);
+  while(idx < 6 && sp > GEARS[idx].top * 0.93) idx++;
+  while(idx > 2 && sp < GEARS[idx - 1].top * 0.62) idx--;
+  if(idx !== G.gear){
+    G.gear = idx;
+    audio.shift();
+    updateGearHUD();
+  }
+}
+
+function toggleReverse(){
+  if(G.state !== 'playing') return;
+  if(!G.reverse){
+    if(Math.abs(G.speed) > 4) return;    // 还在动就不让挂倒挡
+    G.reverse = true;
+  } else {
+    G.reverse = false;
+  }
+  updateGearHUD();
+}
+
+function groundHeight(x, z){
+  // 道路中心线附近是路面，其余是 18cm 高的人行道
+  const m = (v) => {
+    const t = ((v + CITY_HALF) % PITCH + PITCH) % PITCH;
+    return Math.min(t, PITCH - t);
+  };
+  const inside = Math.abs(x) < CITY_HALF + ROAD_W / 2 + 8 && Math.abs(z) < CITY_HALF + ROAD_W / 2 + 8;
+  if(!inside) return 0;
+  const onRoad = m(x) <= ROAD_W / 2 || m(z) <= ROAD_W / 2;
+  return onRoad ? 0 : 0.18;
+}
+
+const CAR_HL = 2.20;   // 车身半长（BoxGeometry 4.4）
+const CAR_HW = 1.03;   // 车身半宽（BoxGeometry 2.05）
+
+/* 车身停在某点时，整车 9 个采样点的最深穿楼深度 */
+function carOverlapDepth(px, pz, sh, ch, list){
+  list = list || buildings;
+  let worst = 0;
+  for(const a of [-CAR_HL, 0, CAR_HL]){
+    for(const c of [-CAR_HW, 0, CAR_HW]){
+      const qx = px + sh * a + ch * c;
+      const qz = pz + ch * a - sh * c;
+      for(const b of list){
+        if(qx <= b.x0 || qx >= b.x1 || qz <= b.z0 || qz >= b.z1) continue;
+        const d = Math.min(qx - b.x0, b.x1 - qx, qz - b.z0, b.z1 - qz);
+        if(d > worst) worst = d;
+      }
+    }
+  }
+  return worst;
+}
+
+/* 车身是一个有向矩形（OBB），建筑是 AABB。用 SAT 找最小穿透轴推出去。
+   以前用半径 1.18 的圆近似车身，车头车尾露在圆外 1m 多，
+   正面撞墙会整块插进楼里。 */
+function collideWorld(){
+  let deepestInto = 0;
+
+  // 粗筛半径：车身外接圆 + 余量
+  const reach = Math.hypot(CAR_HL, CAR_HW) + 14;
+  const near = [];
+  for(const b of buildings){
+    if(G.x < b.x0 - reach || G.x > b.x1 + reach) continue;
+    if(G.z < b.z0 - reach || G.z > b.z1 + reach) continue;
+    near.push(b);
+  }
+
+  for(let pass = 0; pass < 5; pass++){
+    const sh = Math.sin(G.heading), ch = Math.cos(G.heading);
+    const ux = sh, uz = ch;        // 车头轴
+    const vx = ch, vz = -sh;       // 车身右轴
+    const pU = CAR_HL * Math.abs(ux) + CAR_HW * Math.abs(vx);  // 车在 X 轴上的半投影
+    const pV = CAR_HL * Math.abs(uz) + CAR_HW * Math.abs(vz);  // 车在 Z 轴上的半投影
+    let moved = false;
+
+    for(const b of near){
+      const hx = (b.x1 - b.x0) * 0.5, hz = (b.z1 - b.z0) * 0.5;
+      const dx = G.x - (b.x0 + b.x1) * 0.5;
+      const dz = G.z - (b.z0 + b.z1) * 0.5;
+
+      // 轴 1：世界 X
+      const ox = hx + pU - Math.abs(dx);
+      if(ox <= 0) continue;
+      // 轴 2：世界 Z
+      const oz = hz + pV - Math.abs(dz);
+      if(oz <= 0) continue;
+
+      // 轴 3：车头方向
+      const du = dx * ux + dz * uz;
+      const ou = hx * Math.abs(ux) + hz * Math.abs(uz) + CAR_HL - Math.abs(du);
+      if(ou <= 0) continue;
+      // 轴 4：车身右向
+      const dv = dx * vx + dz * vz;
+      const ov = hx * Math.abs(vx) + hz * Math.abs(vz) + CAR_HW - Math.abs(dv);
+      if(ov <= 0) continue;
+
+      // 四根轴都重叠 → 碰撞，取最小穿透轴
+      let pen = ox, nx = Math.sign(dx) || 1, nz = 0;
+      if(oz < pen){ pen = oz; nx = 0; nz = Math.sign(dz) || 1; }
+      if(ou < pen){ pen = ou; const sgn = Math.sign(du) || 1; nx = ux * sgn; nz = uz * sgn; }
+      if(ov < pen){ pen = ov; const sgn = Math.sign(dv) || 1; nx = vx * sgn; nz = vz * sgn; }
+      if(pen <= 1e-4) continue;
+
+      G.x += nx * pen;
+      G.z += nz * pen;
+      moved = true;
+
+      // 车头朝向与“指向墙内”的法线夹角 → 正面撞击程度
+      const intoWall = -(sh * nx + ch * nz);
+      if(intoWall > deepestInto) deepestInto = intoWall;
+    }
+
+    if(!moved) break;
+  }
+
+  /* 兜底：街区里的楼是零间隙紧挨着的，车卡在两栋之间的缝里时
+     两边互相对推、抵消不掉。这时以车心为中心向外螺旋找最近的
+     “整车都不碰楼”的落点，一步挪出去。 */
+  const shN = Math.sin(G.heading), chN = Math.cos(G.heading);
+  if(carOverlapDepth(G.x, G.z, shN, chN, near) > 0.05){
+    let fixed = false;
+    for(let r = 0.4; r <= 10 && !fixed; r += 0.4){
+      const steps = Math.min(24, Math.max(8, Math.round(r * 6)));
+      for(let k = 0; k < steps; k++){
+        const ang = (k / steps) * Math.PI * 2;
+        const nx = G.x + Math.cos(ang) * r;
+        const nz = G.z + Math.sin(ang) * r;
+        if(carOverlapDepth(nx, nz, shN, chN, near) <= 0.001){
+          G.x = nx; G.z = nz; fixed = true; break;
+        }
+      }
+    }
+    if(fixed) deepestInto = Math.max(deepestInto, 0.6);
+    else G.speed = 0;
+  }
+
+  if(deepestInto > 0.02){
+    const sp = Math.abs(G.speed);
+    G.speed *= 1 - clamp(deepestInto, 0, 1) * 0.88;
+    if(sp > 14 && G.hitCd <= 0){
+      G.hitCd = 0.35;
+      G.shake = Math.min(1.2, 0.25 + sp / 70);
+      audio.hit(clamp(sp / 60, 0, 1));
+      spawnSparks(G.x + Math.sin(G.heading) * CAR_HL, 0.72, G.z + Math.cos(G.heading) * CAR_HL, 0xffc06a, 14);
+    }
+  } else if(deepestInto > 0){
+    G.speed *= 0.992;
+  }
+
+  // 城市外圈
+  const LIM = CITY_HALF + 13;
+  if(Math.abs(G.x) > LIM){
+    G.x = Math.sign(G.x) * LIM;
+    if(Math.abs(G.speed) > 2){ G.speed *= 0.5; if(G.hitCd <= 0){ G.hitCd = 0.4; G.shake = 0.6; audio.hit(0.5); } }
+  }
+  if(Math.abs(G.z) > LIM){
+    G.z = Math.sign(G.z) * LIM;
+    if(Math.abs(G.speed) > 2){ G.speed *= 0.5; if(G.hitCd <= 0){ G.hitCd = 0.4; G.shake = 0.6; audio.hit(0.5); } }
+  }
+}
+
+/* =========================================================
+   粒子（撞击火花）
+   ========================================================= */
+const SPARK_N = 140;
+const sparkPos = new Float32Array(SPARK_N * 3);
+const sparkVel = new Float32Array(SPARK_N * 3);
+const sparkLife = new Float32Array(SPARK_N);
+let sparkCur = 0;
+
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+for(let i = 0; i < SPARK_N; i++) sparkPos[i * 3 + 1] = -999;
+const sparkMat = new THREE.PointsMaterial({
+  size: 0.55, map: sparkTex, transparent: true, depthWrite: false,
+  blending: THREE.AdditiveBlending, color: 0xffd9a0, sizeAttenuation: true
+});
+const sparks = new THREE.Points(sparkGeo, sparkMat);
+sparks.frustumCulled = false;
+scene.add(sparks);
+
+function spawnSparks(x, y, z, color, n){
+  for(let i = 0; i < n; i++){
+    const k = sparkCur;
+    sparkCur = (sparkCur + 1) % SPARK_N;
+    sparkPos[k * 3] = x; sparkPos[k * 3 + 1] = y; sparkPos[k * 3 + 2] = z;
+    sparkVel[k * 3] = R(-6, 6);
+    sparkVel[k * 3 + 1] = R(1.5, 7);
+    sparkVel[k * 3 + 2] = R(-6, 6);
+    sparkLife[k] = R(0.25, 0.6);
+  }
+  sparkGeo.attributes.position.needsUpdate = true;
+  sparkMat.color.setHex(color);
+}
+
+function updateSparks(dt){
+  let dirty = false;
+  for(let i = 0; i < SPARK_N; i++){
+    if(sparkLife[i] <= 0) continue;
+    sparkLife[i] -= dt;
+    if(sparkLife[i] <= 0){
+      sparkPos[i * 3 + 1] = -999;
+    } else {
+      sparkVel[i * 3 + 1] -= 19 * dt;
+      sparkPos[i * 3]     += sparkVel[i * 3] * dt;
+      sparkPos[i * 3 + 1] += sparkVel[i * 3 + 1] * dt;
+      sparkPos[i * 3 + 2] += sparkVel[i * 3 + 2] * dt;
+      if(sparkPos[i * 3 + 1] < 0.06){
+        sparkPos[i * 3 + 1] = 0.06;
+        sparkVel[i * 3 + 1] *= -0.4;
+      }
+    }
+    dirty = true;
+  }
+  if(dirty) sparkGeo.attributes.position.needsUpdate = true;
+}
+
+/* =========================================================
+   主更新
+   ========================================================= */
+function update(dt){
+  const throttle = !!(keys['arrowup'] || keys['w'] || keys['throttle']);
+  const braking  = !!(keys['arrowdown'] || keys['s'] || keys['space'] || keys['brake']);
+  const left     = !!(keys['arrowleft'] || keys['a'] || keys['left']);
+  const right    = !!(keys['arrowright'] || keys['d'] || keys['right']);
+  const steerInput = (left ? 1 : 0) - (right ? 1 : 0);
+
+  G.hitCd = Math.max(0, G.hitCd - dt);
+
+  /* ---- 纵向 ---- */
+  const gear = GEARS[G.gear];
+  let a = 0;
+
+  if(!G.reverse){
+    if(throttle){
+      const t = clamp(Math.abs(G.speed) / Math.max(1, gear.top), 0, 1);
+      a += gear.accel * (1 - 0.5 * t);
+    }
+    if(braking){
+      if(G.speed > 0.5) a -= gear.brake;
+      else if(G.speed > -0.5) G.speed = 0;
+    }
+    // 滚阻 + 风阻
+    a -= Math.sign(G.speed) * (2.0 + Math.abs(G.speed) * 0.055);
+    // 超过本挡极速往回拖
+    if(G.speed > gear.top) a -= (G.speed - gear.top) * 6;
+  } else {
+    if(throttle) a -= 13;
+    if(braking && G.speed < -0.5) a += 26;
+    a -= Math.sign(G.speed) * 1.6;
+    if(G.speed < -22) G.speed = -22;
+  }
+
+  // 人行道 / 草地减速
+  G.onSide = groundHeight(G.x, G.z) > 0.1;
+  if(G.onSide){
+    G.speed *= 1 - Math.min(0.9, dt * 0.85);
+    G.shake = Math.max(G.shake, Math.min(0.16, Math.abs(G.speed) * 0.006));
+  }
+
+  G.speed += a * dt;
+  if(Math.abs(G.speed) < 0.06 && !throttle) G.speed = 0;
+  autoShift();
+
+  /* ---- 转向 ---- */
+  G.steer += (steerInput - G.steer) * Math.min(1, dt * 9);
+  const sp = Math.abs(G.speed);
+  if(sp > 0.4){
+    const yawMax = clamp(ACCEL_LAT / Math.max(7, sp), 0.36, 1.62);
+    const dirSign = G.speed >= 0 ? 1 : -1;
+    G.heading = wrapPi(G.heading + G.steer * yawMax * steerSens * dirSign * dt);
+  }
+
+  /* ---- 位移 ---- */
+  const step = G.speed * dt;
+  G.x += Math.sin(G.heading) * step;
+  G.z += Math.cos(G.heading) * step;
+  G.dist += Math.abs(step);
+  G.top = Math.max(G.top, sp);
+
+  collideWorld();
+
+  /* ---- NPC ---- */
+  updateNPCs(dt);
+
+  /* ---- 车辆姿态 ---- */
+  const gh = groundHeight(G.x, G.z);
+  playerCar.position.set(G.x, lerp(playerCar.position.y, gh, Math.min(1, dt * 12)), G.z);
+  playerCar.rotation.y = G.heading;
+
+  const latAcc = G.steer * Math.min(1, sp / 22) * 9;
+  playerCar.rotation.z = lerp(playerCar.rotation.z, -latAcc * 0.0042, Math.min(1, dt * 8));
+  playerCar.rotation.x = lerp(playerCar.rotation.x, -a * 0.0016 * Math.sign(G.speed || 1), Math.min(1, dt * 6));
+
+  const wheels = playerCar.userData.wheels;
+  const spin = (G.speed * dt) / 0.43;
+  for(const w of wheels) w.rotation.x += spin;
+  for(const p of playerCar.userData.steerPivots) p.rotation.y = G.steer * 0.42 * (1 - Math.min(0.55, sp / 90));
+
+  playerCar.userData.tailMat.emissiveIntensity = braking ? 6.5 : 3.2;
+
+  /* ---- 探索 ---- */
+  G.exploreT -= dt;
+  if(G.exploreT <= 0){
+    G.exploreT = 0.18;
+    const key = blockKey(G.x, G.z);
+    if(key >= 0 && !G.visited.has(key)){
+      G.visited.add(key);
+      audio.chime();
+    }
+  }
+
+  updateSparks(dt);
+  updateCamera(dt, gh);
+  updateHUD();
+}
+
+/* ---------- NPC 更新 ---------- */
+function updateNPCs(dt){
+  for(const n of npcs){
+    // 玩家靠近就减速（避免硬怼）
+    let slow = 1;
+    const dxp = G.x - n.car.position.x, dzp = G.z - n.car.position.z;
+    if(dxp * dxp + dzp * dzp < 100) slow = 0.4;
+
+    n.speed = lerp(n.speed, n.target * slow, Math.min(1, dt * 1.5));
+    n.s += n.dir * n.speed * dt;
+
+    // 到路口
+    if((n.dir > 0 && n.s >= n.turnAt) || (n.dir < 0 && n.s <= n.turnAt)){
+      n.s = n.turnAt;
+      const k = Math.round((n.turnAt + CITY_HALF) / PITCH);
+      const canTurn = k > 0 && k < GRID;
+      if(canTurn && rnd() < 0.42){
+        const pose = npcPose(n);
+        const newS = n.axis === 'z' ? pose.x : pose.z;
+        n.axis = n.axis === 'z' ? 'x' : 'z';
+        n.line = k;
+        n.dir = rnd() < 0.5 ? 1 : -1;
+        n.s = newS;
+        n.lane = rnd() < 0.5 ? 0 : 1;
+      }
+      n.turnAt = lineAfter(n.s, n.dir);
+      if(Math.abs(n.turnAt) > CITY_HALF - 1) n.dir *= -1;
+      n.turnAt = lineAfter(n.s, n.dir);
+    }
+
+    const p = npcPose(n);
+    n.car.position.set(p.x, 0, p.z);
+    n.car.rotation.y = p.heading;
+    const w = n.car.userData.wheels;
+    for(const ww of w) ww.rotation.x += (n.speed * dt) / 0.43;
+
+    // 玩家撞车
+    const dx = G.x - p.x, dz = G.z - p.z;
+    const d2 = dx * dx + dz * dz;
+    if(d2 < 6.5){
+      const d = Math.sqrt(d2) || 0.01;
+      const ux = dx / d, uz = dz / d;
+      G.x = p.x + ux * 2.6;
+      G.z = p.z + uz * 2.6;
+      if(Math.abs(G.speed) > 6 && G.hitCd <= 0){
+        G.hitCd = 0.4;
+        G.speed *= 0.45;
+        G.shake = 0.55;
+        audio.hit(0.6);
+        spawnSparks((G.x + p.x) / 2, 0.8, (G.z + p.z) / 2, 0xffd0a0, 16);
+        n.speed *= 0.45;
+      }
+    }
+  }
+}
+
+/* ---------- 相机 ---------- */
+const CAM_MODES = [
+  { name: '远', dist: 10.5, height: 4.2, fov: 62, ahead: 6 },
+  { name: '近', dist: 7.2,  height: 2.9, fov: 66, ahead: 8 },
+  { name: '第一人称', dist: -2.95, height: 1.30, fov: 74, ahead: 26 }
+];
+let camMode = 0;
+const camPos = new THREE.Vector3();
+const camLook = new THREE.Vector3();
+
+function cycleCamera(){
+  camMode = (camMode + 1) % CAM_MODES.length;
+  document.getElementById('btnCam').textContent = '视角 ' + CAM_MODES[camMode].name;
+}
+
+function updateCamera(dt, gh){
+  const m = CAM_MODES[camMode];
+  const sp = Math.abs(G.speed);
+  const sh = Math.sin(G.heading), ch = Math.cos(G.heading);
+
+  if(G.state === 'ready'){
+    // 菜单：绕车慢速环绕
+    const t = performance.now() * 0.00016;
+    camera.position.set(G.x + Math.sin(t) * 21, 8.5, G.z + Math.cos(t) * 21);
+    camera.lookAt(G.x + Math.sin(G.heading) * 8, 3.5, G.z + Math.cos(G.heading) * 8);
+    camera.fov = 55;
+    camera.updateProjectionMatrix();
+    return;
+  }
+
+  const follow = camMode !== 2;      // 车头视角是刚性挂在车头的，不做跟随平滑
+  const dist = m.dist + (follow ? Math.min(2.2, sp * 0.035) : 0);
+  const height = m.height + (follow ? Math.min(0.8, sp * 0.012) : 0);
+
+  // 高速时相机要预判车位，否则会被甩在后面（看起来像车跑到很远处）
+  const pred = follow ? Math.min(0.15, sp * 0.0038) : 0;
+  const px = G.x + sh * G.speed * pred;
+  const pz = G.z + ch * G.speed * pred;
+
+  camPos.set(px - sh * dist, height + gh, pz - ch * dist);
+  camLook.set(px + sh * m.ahead, (camMode === 2 ? 1.5 : 1.35) + gh, pz + ch * m.ahead);
+
+  const k = 1 - Math.exp(-dt * (camMode === 2 ? 45 : 10.5));
+  camera.position.lerp(camPos, k);
+  camera.position.y = Math.max(0.7, camera.position.y);
+
+  if(G.shake > 0.001){
+    G.shake *= Math.pow(0.02, dt);
+    camera.position.x += (Math.random() - 0.5) * G.shake * 0.55;
+    camera.position.y += (Math.random() - 0.5) * G.shake * 0.4;
+    camera.position.z += (Math.random() - 0.5) * G.shake * 0.55;
+  }
+
+  camera.lookAt(camLook);
+  // 轻微侧倾：必须用 rotateZ（局部轴），直接写 rotation.z 会破坏 lookAt 的欧拉分解
+  camera.rotateZ(-G.steer * 0.012 * Math.min(1, sp / 30));
+
+  const fov = lerp(camera.fov, m.fov + Math.min(9, sp * 0.14), Math.min(1, dt * 4));
+  if(Math.abs(fov - camera.fov) > 0.01){
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+
+  // 阴影/天空跟随
+  sun.position.set(G.x + 95, 76, G.z + 145);
+  sun.target.position.set(G.x, 0, G.z);
+  sun.target.updateMatrixWorld();
+  sky.position.set(G.x, 0, G.z);
+}
+
+/* =========================================================
+   HUD
+   ========================================================= */
+const elSpd = document.getElementById('spd');
+const elGear = document.getElementById('gear');
+const elRpm = document.getElementById('rpm');
+const elDist = document.getElementById('dist');
+const elExp = document.getElementById('explore');
+const elHint = document.getElementById('hint');
+
+function updateGearHUD(){
+  elGear.textContent = G.reverse ? 'R' : GEARS[G.gear].label;
+  elGear.classList.toggle('rev', G.reverse);
+}
+
+function updateHUD(){
+  const kmh = Math.round(Math.abs(G.speed) * KMH);
+  elSpd.textContent = kmh;
+  const rpm = clamp(Math.abs(G.speed) / Math.max(1, GEARS[G.gear].top), 0, 1);
+  elRpm.style.width = (6 + rpm * 94) + '%';
+  elDist.textContent = (G.dist / 1000).toFixed(2);
+  elExp.textContent = Math.round(G.visited.size / (GRID * GRID) * 100);
+}
+
+/* ---------- 小地图 ---------- */
+const mmCv = document.getElementById('mm');
+const mmCtx = mmCv.getContext('2d');
+let MM_SIZE = 186;
+function sizeMinimap(){
+  MM_SIZE = mmCv.clientWidth || 186;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  mmCv.width = MM_SIZE * dpr;
+  mmCv.height = MM_SIZE * dpr;
+  mmCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+const MM_SPAN = GRID * PITCH + PITCH;
+const mmScale = () => (MM_SIZE - 18) / MM_SPAN;
+const mmX = (x) => 9 + (x + MM_SPAN / 2) * mmScale();
+const mmZ = (z) => 9 + (z + MM_SPAN / 2) * mmScale();
+
+function drawMinimap(){
+  const ctx = mmCtx, S = MM_SIZE;
+  ctx.clearRect(0, 0, S, S);
+
+  // 底
+  ctx.fillStyle = 'rgba(7,10,20,0.86)';
+  ctx.fillRect(0, 0, S, S);
+
+  // 已探索街区
+  ctx.fillStyle = 'rgba(86,190,255,0.20)';
+  for(const key of G.visited){
+    const i = Math.floor(key / GRID), j = key % GRID;
+    const x0 = lineCoord(i) + ROAD_W / 2, z0 = lineCoord(j) + ROAD_W / 2;
+    const w = (PITCH - ROAD_W) * mmScale();
+    ctx.fillRect(mmX(x0), mmZ(z0), w, w);
+  }
+
+  // 路网
+  const lw = Math.max(2, ROAD_W * mmScale());
+  ctx.strokeStyle = 'rgba(96,120,170,0.75)';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  for(let k = 0; k <= GRID; k++){
+    const c = lineCoord(k);
+    ctx.moveTo(mmX(c), mmZ(-CITY_HALF));
+    ctx.lineTo(mmX(c), mmZ(CITY_HALF));
+    ctx.moveTo(mmX(-CITY_HALF), mmZ(c));
+    ctx.lineTo(mmX(CITY_HALF), mmZ(c));
+  }
+  ctx.stroke();
+
+  // 外框
+  ctx.strokeStyle = 'rgba(120,200,255,0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(mmX(-CITY_HALF) - 1, mmZ(-CITY_HALF) - 1,
+                 (CITY_HALF * 2) * mmScale() + 2, (CITY_HALF * 2) * mmScale() + 2);
+
+  // NPC
+  ctx.fillStyle = 'rgba(255,170,90,0.9)';
+  for(const n of npcs){
+    const p = n.car.position;
+    ctx.beginPath();
+    ctx.arc(mmX(p.x), mmZ(p.z), 1.7, 0, TAU);
+    ctx.fill();
+  }
+
+  // 玩家
+  const px = mmX(G.x), pz = mmZ(G.z);
+  const dx = Math.sin(G.heading), dz = Math.cos(G.heading);
+  ctx.fillStyle = '#6fe3ff';
+  ctx.shadowColor = 'rgba(110,225,255,0.9)';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(px + dx * 6.5, pz + dz * 6.5);
+  ctx.lineTo(px - dx * 4 - dz * 3.6, pz - dz * 4 + dx * 3.6);
+  ctx.lineTo(px - dx * 4 + dz * 3.6, pz - dz * 4 - dx * 3.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+/* =========================================================
+   流程控制
+   ========================================================= */
+const elHud = document.getElementById('hud');
+const elStart = document.getElementById('start');
+const elPause = document.getElementById('pause');
+const btnSound = document.getElementById('btnSound');
+
+function startGame(){
+  audio.init();
+  audio.resume();
+  G.state = 'playing';
+  G.x = SPAWN.x; G.z = SPAWN.z; G.heading = SPAWN.heading;
+  G.speed = START_SPEED; G.steer = 0; G.gear = 3; G.reverse = false;
+  G.dist = 0; G.top = 0; G.shake = 0; G.hitCd = 0;
+  playerCar.position.set(G.x, 0, G.z);
+  playerCar.rotation.set(0, G.heading, 0);
+  resetVisit();
+  updateGearHUD();
+  elStart.classList.add('hide');
+  elPause.classList.add('hide');
+  elHud.classList.add('on');
+  elHint.style.opacity = '1';
+  setTimeout(() => { elHint.style.opacity = '0'; }, 7000);
+  drawMinimap();
+}
+
+function setPaused(p){
+  if(p && G.state === 'playing'){
+    G.state = 'paused';
+    document.getElementById('pDist').textContent = (G.dist / 1000).toFixed(2);
+    document.getElementById('pTop').textContent = Math.round(G.top * KMH);
+    document.getElementById('pExp').textContent = Math.round(G.visited.size / (GRID * GRID) * 100) + '%';
+    elPause.classList.remove('hide');
+  } else if(!p && G.state === 'paused'){
+    G.state = 'playing';
+    elPause.classList.add('hide');
+    audio.resume();
+  }
+}
+function togglePause(){
+  if(G.state === 'playing') setPaused(true);
+  else if(G.state === 'paused') setPaused(false);
+}
+
+function toggleSound(){
+  audio.init();
+  audio.setMuted(!audio.muted);
+  btnSound.textContent = audio.muted ? '声音 关' : '声音 开';
+  document.getElementById('vol').value = audio.muted ? 0 : Math.round(audio.volume * 100);
+}
+
+document.getElementById('btnStart').addEventListener('click', startGame);
+document.getElementById('btnPause').addEventListener('click', togglePause);
+btnSound.addEventListener('click', toggleSound);
+document.getElementById('btnCam').addEventListener('click', cycleCamera);
+document.getElementById('btnResume').addEventListener('click', () => setPaused(false));
+document.getElementById('btnReset').addEventListener('click', () => {
+  G.x = SPAWN.x; G.z = SPAWN.z; G.heading = SPAWN.heading;
+  G.speed = 0; G.steer = 0; G.dist = 0; G.top = 0; G.reverse = false;
+  G.gear = 2;
+  playerCar.position.set(G.x, 0, G.z);
+  playerCar.rotation.set(0, G.heading, 0);
+  setPaused(false);
+  updateGearHUD();
+});
+
+// 设置项
+const sensEl = document.getElementById('sens');
+const volEl = document.getElementById('vol');
+try {
+  const s = parseInt(localStorage.getItem('neon.sens') || '100', 10);
+  if(s >= 50 && s <= 180) sensEl.value = s;
+  const v = parseInt(localStorage.getItem('neon.vol') || '70', 10);
+  if(v >= 0 && v <= 100) volEl.value = v;
+} catch(e){}
+steerSens = parseInt(sensEl.value, 10) / 100;
+audio.setVolume(parseInt(volEl.value, 10) / 100);
+sensEl.addEventListener('input', () => {
+  steerSens = parseInt(sensEl.value, 10) / 100;
+  try { localStorage.setItem('neon.sens', sensEl.value); } catch(e){}
+});
+volEl.addEventListener('input', () => {
+  const v = parseInt(volEl.value, 10) / 100;
+  audio.init();
+  audio.setVolume(v);
+  audio.setMuted(v <= 0);
+  btnSound.textContent = audio.muted ? '声音 关' : '声音 开';
+  try { localStorage.setItem('neon.vol', volEl.value); } catch(e){}
+});
+
+/* =========================================================
+   主循环
+   ========================================================= */
+let last = performance.now();
+let frameCount = 0;
+
+function loop(now){
+  requestAnimationFrame(loop);
+  let dt = (now - last) / 1000;
+  last = now;
+  dt = Math.min(dt, 0.05);      // 切后台回来不要瞬移
+
+  if(G.state === 'playing'){
+    update(dt);
+    audio.setSpeed(clamp(Math.abs(G.speed) / MAX_SPEED, 0, 1),
+                   (keys['arrowup'] || keys['w'] || keys['throttle']) ? 1 : 0);
+  } else if(G.state === 'ready'){
+    updateCamera(dt, 0);
+    playerCar.position.set(G.x, 0, G.z);
+    playerCar.rotation.set(0, G.heading, 0);
+    updateSparks(dt);
+  } else {
+    // 暂停：只更新相机与粒子
+    updateCamera(dt, groundHeight(G.x, G.z));
+    updateSparks(dt);
+  }
+
+  frameCount++;
+  if(frameCount % 2 === 0) drawMinimap();
+
+  renderer.render(scene, camera);
+}
+
+function onResize(){
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  sizeMinimap();
+  drawMinimap();
+}
+window.addEventListener('resize', onResize);
+
+/* ---------- 启动 ---------- */
+sizeMinimap();
+updateGearHUD();
+drawMinimap();
+elHud.classList.remove('on');
+
+// 先渲染一帧再隐藏载入层
+renderer.render(scene, camera);
+bootEl.classList.add('hide');
+setTimeout(() => bootEl.remove(), 700);
+
+requestAnimationFrame((t) => { last = t; loop(t); });
+</script>
+</body>
+</html>
