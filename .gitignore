@@ -1,0 +1,11 @@
+# 工作区里的其他内容，不要发布
+.workbuddy/
+poppy-ch5/
+
+# 临时文件
+_*
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
