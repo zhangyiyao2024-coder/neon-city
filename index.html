@@ -135,20 +135,92 @@
   .pbtns{display:flex;gap:10px;margin-top:22px}
   .pbtns .btn{flex:1;padding:12px 0;text-align:center}
 
-  /* 触屏 */
+  /* 触屏：左侧模拟摇杆 + 右侧油门 / 刹车 */
   #touch{position:fixed;inset:0;pointer-events:none;display:none;z-index:12}
   #touch.on{display:block}
-  .tbtn{
-    position:absolute;pointer-events:auto;display:grid;place-items:center;
-    width:66px;height:66px;border-radius:50%;font-size:12px;letter-spacing:1px;
-    color:#bfe6ff;background:rgba(12,22,40,.5);border:1px solid rgba(110,200,255,.3);
-    backdrop-filter:blur(6px);
+
+  /* ---------- 摇杆 ---------- */
+  #stick{
+    position:absolute;pointer-events:auto;touch-action:none;
+    left:16px;bottom:104px;width:136px;height:136px;border-radius:50%;
+    background:radial-gradient(circle at 50% 40%,rgba(34,58,96,.52),rgba(9,15,28,.46) 64%,rgba(6,10,20,.22));
+    border:1px solid rgba(110,200,255,.24);
+    box-shadow:inset 0 0 30px rgba(80,180,255,.14),0 10px 26px rgba(0,0,0,.45);
+    backdrop-filter:blur(5px);
+    transition:box-shadow .2s,border-color .2s;
   }
-  .tbtn.act{background:rgba(80,190,255,.42);color:#04121d}
-  .tbtn.l{left:16px;bottom:104px}
-  .tbtn.r{left:96px;bottom:104px}
-  .tbtn.gas{right:16px;bottom:120px;width:78px;height:78px}
-  .tbtn.brk{right:106px;bottom:36px}
+  #stick::before{
+    content:'';position:absolute;inset:15px;border-radius:50%;
+    border:1px dashed rgba(120,200,255,.16);
+  }
+  /* 左右方向提示，随摇杆作用方向亮起 */
+  #stick .hintL,#stick .hintR{
+    position:absolute;top:50%;transform:translateY(-50%);
+    font-size:12px;color:rgba(150,205,245,.45);letter-spacing:0;line-height:1;
+    transition:color .18s,text-shadow .18s;
+  }
+  #stick .hintL{left:8px}
+  #stick .hintR{right:8px}
+  #stick.turnL .hintL{color:#a8e8ff;text-shadow:0 0 10px rgba(120,220,255,.9)}
+  #stick.turnR .hintR{color:#a8e8ff;text-shadow:0 0 10px rgba(120,220,255,.9)}
+  #stick.act{
+    border-color:rgba(125,215,255,.58);
+    box-shadow:inset 0 0 40px rgba(90,200,255,.3),0 0 28px rgba(70,180,255,.3),0 10px 26px rgba(0,0,0,.45);
+  }
+  #knob{
+    position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:50%;
+    display:grid;place-items:center;
+    background:radial-gradient(circle at 36% 30%,#f2fbff,#8cdcff 40%,#2f92dd 74%,#134a78);
+    border:1px solid rgba(205,242,255,.8);
+    box-shadow:0 0 20px rgba(110,215,255,.5),inset 0 -4px 10px rgba(0,44,84,.5),inset 0 3px 8px rgba(255,255,255,.55);
+    transition:transform .2s cubic-bezier(.2,.9,.3,1);
+    will-change:transform;
+  }
+  #knob svg{width:30px;height:30px;fill:none;stroke:#0b2540;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;opacity:.68}
+  #stick.act #knob{transition:none;box-shadow:0 0 30px rgba(130,225,255,.85),inset 0 -4px 10px rgba(0,44,84,.45),inset 0 3px 8px rgba(255,255,255,.6)}
+
+  /* ---------- 油门 / 刹车 ---------- */
+  .tbtn{
+    position:absolute;pointer-events:auto;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:1px;
+    border-radius:50%;color:#d8f0ff;
+    backdrop-filter:blur(6px);
+    transition:transform .12s ease,box-shadow .2s ease,background .2s ease,border-color .2s;
+  }
+  .tbtn::before{
+    content:'';position:absolute;inset:6px;border-radius:50%;pointer-events:none;
+    border:1px solid rgba(190,235,255,.14);
+    box-shadow:inset 0 0 12px rgba(160,220,255,.07);
+  }
+  .tbtn .ico{width:38px;height:38px;display:block;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .tbtn .lbl{font-size:11px;letter-spacing:1.6px;line-height:1;opacity:.92}
+
+  .tbtn.gas{
+    right:16px;bottom:96px;width:96px;height:96px;
+    background:radial-gradient(circle at 50% 28%,rgba(70,200,255,.36),rgba(10,32,56,.6) 72%);
+    border:1.5px solid rgba(125,222,255,.55);
+    box-shadow:0 0 0 7px rgba(70,190,255,.06),0 10px 26px rgba(0,60,110,.5),inset 0 0 24px rgba(80,200,255,.24);
+  }
+  .tbtn.gas .ico{stroke:#93e8ff;filter:drop-shadow(0 0 7px rgba(95,220,255,.85))}
+  .tbtn.gas .lbl{color:#bdefff}
+  .tbtn.gas.act{
+    transform:scale(.93);
+    background:radial-gradient(circle at 50% 28%,rgba(150,240,255,.8),rgba(24,120,190,.85) 74%);
+    box-shadow:0 0 34px rgba(95,220,255,.8),inset 0 0 30px rgba(215,250,255,.55);
+  }
+  .tbtn.gas.act .ico{stroke:#06243a}
+  .tbtn.gas.act .lbl{color:#06243a}
+
+  .tbtn.brk{
+    right:126px;bottom:38px;width:92px;height:92px;
+    background:radial-gradient(circle at 50% 28%,rgba(255,160,100,.28),rgba(38,16,20,.6) 72%);
+    border:1.5px solid rgba(255,175,125,.68);
+    box-shadow:0 0 0 7px rgba(255,150,90,.08),0 10px 26px rgba(90,24,0,.5),inset 0 0 26px rgba(255,145,85,.24);
+  }
+  .tbtn.brk .ico{stroke:#ffd6b4;filter:drop-shadow(0 0 9px rgba(255,145,80,.95))}
+  .tbtn.brk .lbl{color:#ffd3b4}
+  .tbtn.brk .ico.i-rev{display:none}
+  .tbtn.brk.act{transform:scale(.93)}
 
   /* 载入 */
   #boot{
@@ -157,9 +229,27 @@
   }
   #boot.hide{opacity:0;pointer-events:none}
 
-  /* 触屏刹车键：停稳后先变「倒车」提示，挂上 R 后高亮 */
-  .tbtn.brk.ready{background:rgba(255,150,88,.30);border-color:rgba(255,165,105,.75);color:#ffd7bd}
-  .tbtn.brk.rev{background:rgba(255,124,74,.72);border-color:rgba(255,180,130,.95);color:#1d0d05;font-weight:700}
+  /* 刹车键：停稳后先变「倒车」提示，挂上 R 后高亮并换成倒车箭头 */
+  .tbtn.brk.ready{
+    background:radial-gradient(circle at 50% 28%,rgba(255,175,95,.5),rgba(58,26,10,.62) 74%);
+    border-color:rgba(255,180,120,.9);color:#ffe0c6;
+    animation:brkPulse 1s ease-out infinite;
+  }
+  .tbtn.brk.ready .ico{stroke:#ffe2c4}
+  .tbtn.brk.ready .lbl{color:#ffe6cf}
+  @keyframes brkPulse{
+    0%{box-shadow:0 0 0 0 rgba(255,165,95,.55),inset 0 0 22px rgba(255,150,80,.3)}
+    70%{box-shadow:0 0 0 14px rgba(255,165,95,0),inset 0 0 26px rgba(255,160,90,.35)}
+    100%{box-shadow:0 0 0 0 rgba(255,165,95,0),inset 0 0 22px rgba(255,150,80,.3)}
+  }
+  .tbtn.brk.rev{
+    background:radial-gradient(circle at 50% 28%,rgba(255,150,90,.92),rgba(196,62,18,.9) 76%);
+    border-color:rgba(255,205,165,.98);color:#2a0f02;
+    box-shadow:0 0 30px rgba(255,130,70,.75),inset 0 0 26px rgba(255,225,190,.5);
+  }
+  .tbtn.brk.rev .ico.i-stop{display:none}
+  .tbtn.brk.rev .ico.i-rev{display:block;stroke:#2a0f02;filter:none}
+  .tbtn.brk.rev .lbl{color:#2a0f02;font-weight:700}
 
   /* 竖屏提示条（只给触摸设备） */
   #rotTip{
@@ -226,12 +316,16 @@
     .unit{font-size:8px;padding-bottom:3px;letter-spacing:1.2px}
     #gear{width:24px;height:24px;font-size:12px;border-radius:7px}
     #modeTag{display:none}
-    /* 触屏按钮贴近左右下角 */
-    .tbtn{width:58px;height:58px;font-size:10px}
-    .tbtn.l{left:14px;bottom:16px}
-    .tbtn.r{left:80px;bottom:16px}
-    .tbtn.gas{right:14px;bottom:16px;width:66px;height:66px}
-    .tbtn.brk{right:88px;bottom:16px;width:66px;height:66px}
+    /* 摇杆 / 按钮贴近左右下角（横屏高度紧张，尺寸略收仍比旧版大） */
+    #stick{left:12px;bottom:12px;width:118px;height:118px}
+    #knob{width:58px;height:58px;margin:-29px 0 0 -29px}
+    #knob svg{width:26px;height:26px}
+    #stick .hintL{left:6px}
+    #stick .hintR{right:6px}
+    .tbtn.gas{right:12px;bottom:12px;width:92px;height:92px}
+    .tbtn.brk{right:114px;bottom:12px;width:92px;height:92px}
+    .tbtn .ico{width:32px;height:32px}
+    .tbtn .lbl{font-size:9px;letter-spacing:1.2px}
     /* 菜单卡片压扁，短屏也能完整显示 */
     .card{width:min(560px,94vw);padding:16px 22px 14px;max-height:94vh;overflow:auto;border-radius:16px}
     .logo{font-size:32px;letter-spacing:4px}
@@ -322,10 +416,22 @@
 </div>
 
 <div id="touch">
-  <div class="tbtn l" data-k="left">◀</div>
-  <div class="tbtn r" data-k="right">▶</div>
-  <div class="tbtn gas" data-k="throttle">油门</div>
-  <div class="tbtn brk" data-k="brake">刹车</div>
+  <div id="stick">
+    <span class="hintL">◀</span>
+    <span class="hintR">▶</span>
+    <div id="knob">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12h2.2M19 12h2.2"/></svg>
+    </div>
+  </div>
+  <div class="tbtn gas" data-k="throttle">
+    <svg class="ico" viewBox="0 0 24 24"><path d="M6.4 13.4 12 7.2l5.6 6.2"/><path d="M6.4 18.6 12 12.4l5.6 6.2"/></svg>
+    <span class="lbl">油门</span>
+  </div>
+  <div class="tbtn brk" data-k="brake">
+    <svg class="ico i-stop" viewBox="0 0 24 24"><path d="M8.4 2.9h7.2l5.5 5.5v7.2l-5.5 5.5H8.4l-5.5-5.5V8.4z"/><path d="M8.1 12h7.8"/></svg>
+    <svg class="ico i-rev" viewBox="0 0 24 24"><path d="M19.2 12H5.2"/><path d="M10.4 6.6 5 12l5.4 5.4"/></svg>
+    <span class="lbl">刹车</span>
+  </div>
 </div>
 
 <div id="rotTip">
@@ -1419,6 +1525,7 @@ const G = {
   state: 'ready',        // ready | playing | paused
   x: -2.9, z: 30, heading: 0,
   speed: 0, steer: 0,
+  stickX: 0,             // 触屏摇杆的横向输入 -1..1（模拟量）
   gear: 3,
   reverse: false,
   brakeHold: 0,          // 停住后按住刹车的时长，用来触发倒挡
@@ -1466,6 +1573,7 @@ window.addEventListener('keyup', e => {
 });
 window.addEventListener('blur', () => {
   for(const k in keys) keys[k] = false;
+  try { stickRelease(); } catch(e) { G.stickX = 0; }
   if(G.state === 'playing') setPaused(true);
 });
 
@@ -1475,7 +1583,7 @@ if(isTouch){
   document.body.classList.add('touch');
   document.getElementById('touch').classList.add('on');
   const hEl = document.getElementById('hint');
-  if(hEl) hEl.innerHTML = '左下 <b>◀▶</b> 转向　右下 <b>油门 / 刹车</b>　停稳后继续按住刹车＝倒车';
+  if(hEl) hEl.innerHTML = '左下 <b>摇杆</b> 转向　右下 <b>油门 / 刹车</b>　停稳后继续按住刹车＝倒车';
   document.querySelectorAll('.tbtn[data-k]').forEach(btn => {
     const key = btn.dataset.k;
     const on  = e => { e.preventDefault(); keys[key] = true;  btn.classList.add('act'); };
@@ -1487,6 +1595,69 @@ if(isTouch){
     btn.addEventListener('mouseup', off);
     btn.addEventListener('mouseleave', off);
   });
+}
+
+/* =========================================================
+   左下角模拟摇杆：左右拖动给转向（0..1 连续量，不是开关）
+   ========================================================= */
+const stickEl = document.getElementById('stick');
+const knobEl  = document.getElementById('knob');
+let stickId = null;
+
+function stickRadius(){
+  // 摇杆可移动半径 = 底盘半径 - 旋钮半径 - 一点留白
+  return Math.max(18, stickEl.clientWidth / 2 - knobEl.clientWidth / 2 - 3);
+}
+function knobMove(x, y){
+  knobEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+}
+function stickApply(dx, dy){
+  const R = stickRadius();
+  const d = Math.hypot(dx, dy);
+  const k = d > R ? R / d : 1;           // 超出半径就贴着圆边走
+  const x = dx * k, y = dy * k;
+  knobMove(x, y);
+  // 死区 14%，死区外重新映射到 0..1，轻推也能微调方向
+  const raw = clamp(x / R, -1, 1);
+  const DZ = 0.14;
+  const a = Math.abs(raw);
+  const v = a < DZ ? 0 : Math.sign(raw) * (a - DZ) / (1 - DZ);
+  G.stickX = Math.round(v * 100) / 100;
+  stickEl.classList.toggle('turnL', v < -0.02);
+  stickEl.classList.toggle('turnR', v > 0.02);
+}
+function stickRelease(){
+  stickId = null;
+  G.stickX = 0;
+  if(!stickEl) return;
+  stickEl.classList.remove('act', 'turnL', 'turnR');
+  knobMove(0, 0);
+}
+
+if(stickEl && knobEl){
+  const localXY = e => {
+    const r = stickEl.getBoundingClientRect();
+    return [e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)];
+  };
+  stickEl.addEventListener('pointerdown', e => {
+    if(stickId !== null) return;          // 已经有一根手指在摇杆上
+    stickId = e.pointerId;
+    stickEl.classList.add('act');
+    try { stickEl.setPointerCapture(e.pointerId); } catch(err) {}
+    const [x, y] = localXY(e);
+    stickApply(x, y);
+    e.preventDefault();
+  });
+  stickEl.addEventListener('pointermove', e => {
+    if(e.pointerId !== stickId) return;
+    const [x, y] = localXY(e);
+    stickApply(x, y);
+    e.preventDefault();
+  });
+  const up = e => { if(e.pointerId === stickId) stickRelease(); };
+  stickEl.addEventListener('pointerup', up);
+  stickEl.addEventListener('pointercancel', up);
+  stickEl.addEventListener('lostpointercapture', up);
 }
 
 /* =========================================================
@@ -1617,25 +1788,45 @@ function collideWorld(){
     if(!moved) break;
   }
 
-  /* 兜底：街区里的楼是零间隙紧挨着的，车卡在两栋之间的缝里时
-     两边互相对推、抵消不掉。这时以车心为中心向外螺旋找最近的
-     “整车都不碰楼”的落点，一步挪出去。 */
+  /* 兜底 1：街区里的楼是零间隙紧挨着的，车卡在两栋之间的缝里时
+     两边互相对推、抵消不掉，还可能越推越深。这时以车心为中心向外
+     螺旋找最近的“整车都不碰楼”的落点，一步挪出去。
+     候选点要用更大的搜索范围判定：螺旋最远 24m，若沿用按原位置筛
+     出来的 near，会漏掉刚进入范围、实际上正压着的楼，于是既判不
+     出“已经卡住”，又会挑一个假的空位。 */
   const shN = Math.sin(G.heading), chN = Math.cos(G.heading);
   if(carOverlapDepth(G.x, G.z, shN, chN, near) > 0.05){
+    const reachBig = reach + 26;
+    const nearBig = [];
+    for(const b of buildings){
+      if(G.x < b.x0 - reachBig || G.x > b.x1 + reachBig) continue;
+      if(G.z < b.z0 - reachBig || G.z > b.z1 + reachBig) continue;
+      nearBig.push(b);
+    }
     let fixed = false;
-    for(let r = 0.4; r <= 10 && !fixed; r += 0.4){
-      const steps = Math.min(24, Math.max(8, Math.round(r * 6)));
+    for(let r = 0.4; r <= 24 && !fixed; r += 0.4){
+      const steps = Math.min(32, Math.max(8, Math.round(r * 5)));
       for(let k = 0; k < steps; k++){
-        const ang = (k / steps) * Math.PI * 2;
+        const ang = (k / steps) * Math.PI * 2 + r * 0.6;   // 每圈错开角度，避免总挑同一方向
         const nx = G.x + Math.cos(ang) * r;
         const nz = G.z + Math.sin(ang) * r;
-        if(carOverlapDepth(nx, nz, shN, chN, near) <= 0.001){
+        if(carOverlapDepth(nx, nz, shN, chN, nearBig) <= 0.001){
           G.x = nx; G.z = nz; fixed = true; break;
         }
       }
     }
-    if(fixed) deepestInto = Math.max(deepestInto, 0.6);
-    else G.speed = 0;
+    if(fixed){
+      deepestInto = Math.max(deepestInto, 0.6);
+      G.speed *= 0.5;
+    } else {
+      /* 兜底 2：附近实在没有空位，就沿最近的街道中心线推出去——道路 22m 宽，
+         中心线上一定没有楼。总比永久卡在楼里强。 */
+      const rx = Math.round((G.x + CITY_HALF) / PITCH) * PITCH - CITY_HALF;
+      const rz = Math.round((G.z + CITY_HALF) / PITCH) * PITCH - CITY_HALF;
+      if(Math.abs(rx - G.x) <= Math.abs(rz - G.z)) G.x = rx; else G.z = rz;
+      G.speed = 0;
+      G.shake = Math.max(G.shake, 0.25);
+    }
   }
 
   if(deepestInto > 0.02){
@@ -1727,7 +1918,8 @@ function update(dt){
   const braking  = !!(keys['arrowdown'] || keys['s'] || keys['space'] || keys['brake']);
   const left     = !!(keys['arrowleft'] || keys['a'] || keys['left']);
   const right    = !!(keys['arrowright'] || keys['d'] || keys['right']);
-  const steerInput = (left ? 1 : 0) - (right ? 1 : 0);
+  // 摇杆是模拟量，键盘/按钮是 ±1，两者叠加后夹到 -1..1
+  const steerInput = clamp((left ? 1 : 0) - (right ? 1 : 0) + (G.stickX || 0), -1, 1);
 
   G.hitCd = Math.max(0, G.hitCd - dt);
 
@@ -1973,6 +2165,7 @@ const elExp = document.getElementById('explore');
 const elHint = document.getElementById('hint');
 const elMode = document.getElementById('modeTag');
 const brakeBtn = document.querySelector('.tbtn.brk');
+const brakeLbl = brakeBtn ? brakeBtn.querySelector('.lbl') : null;
 
 function updateGearHUD(){
   elGear.textContent = G.reverse ? 'R' : GEARS[G.gear].label;
@@ -1988,7 +2181,8 @@ function syncBrakeBtn(){
   else if(G.brakeHold > 0.05) mode = 'ready';
   if(mode === brakeShown) return;
   brakeShown = mode;
-  brakeBtn.textContent = mode === 'brake' ? '刹车' : '倒车';
+  if(brakeLbl) brakeLbl.textContent = mode === 'brake' ? '刹车' : '倒车';
+  if(brakeBtn) brakeBtn.setAttribute('aria-label', mode === 'rev' ? '倒车' : '刹车');
   brakeBtn.classList.toggle('ready', mode === 'ready');
   brakeBtn.classList.toggle('rev', mode === 'rev');
 }
@@ -2105,6 +2299,7 @@ function startGame(){
   G.speed = START_SPEED; G.steer = 0; G.gear = 3; G.reverse = false;
   G.brakeHold = 0; G.revHold = 0;
   G.dist = 0; G.top = 0; G.shake = 0; G.hitCd = 0;
+  stickRelease();
   playerCar.position.set(G.x, 0, G.z);
   playerCar.rotation.set(0, G.heading, 0);
   resetVisit();
@@ -2152,6 +2347,7 @@ document.getElementById('btnReset').addEventListener('click', () => {
   G.speed = 0; G.steer = 0; G.dist = 0; G.top = 0; G.reverse = false;
   G.brakeHold = 0; G.revHold = 0;
   G.gear = 2;
+  stickRelease();
   playerCar.position.set(G.x, 0, G.z);
   playerCar.rotation.set(0, G.heading, 0);
   setPaused(false);
