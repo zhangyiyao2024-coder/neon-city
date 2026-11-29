@@ -38,7 +38,10 @@
   #dash{
     position:absolute;left:18px;bottom:18px;padding:14px 18px 12px;min-width:196px;
     display:flex;flex-direction:column;gap:9px;
+    transition:opacity .24s ease, transform .24s ease;
   }
+  /* 驾驶室视角：车上有真仪表，屏幕左下这块就收起来，别压住内饰 */
+  #dash.off{opacity:0;transform:translateY(12px);pointer-events:none}
   .spd-row{display:flex;align-items:flex-end;gap:7px;line-height:1}
   #spd{
     font-size:52px;font-weight:800;letter-spacing:-2px;font-variant-numeric:tabular-nums;
@@ -1370,7 +1373,7 @@ playerCar.add(headlight, headlight.target);
    驾驶室内饰（只在「驾驶室」视角显示）
    车身局部坐标：车头 = +Z，+X = 车身左侧，驾驶员在左舵位
    ========================================================= */
-const SEAT_X = 0.42, EYE_Y = 1.44, EYE_Z = -0.34;
+const SEAT_X = 0.42, EYE_Y = 1.360, EYE_Z = -0.30;
 
 const cockpit = (function buildCockpit(){
   const g = new THREE.Group();
@@ -1381,6 +1384,7 @@ const cockpit = (function buildCockpit(){
   const soft    = new THREE.MeshStandardMaterial({ color: 0x1f232c, roughness: 0.93, metalness: 0.05 }); // 仪表台
   const leather = new THREE.MeshStandardMaterial({ color: 0x232833, roughness: 0.90, metalness: 0.06 }); // 皮质包覆
   const trim    = new THREE.MeshStandardMaterial({ color: 0x3b4356, roughness: 0.34, metalness: 0.88 }); // 金属饰条
+  const trimDim = new THREE.MeshStandardMaterial({ color: 0x2b313c, roughness: 0.62, metalness: 0.30 }); // 哑光饰条（长条用，别反光刺眼）
   const accent  = new THREE.MeshStandardMaterial({ color: 0x0b2c3a, emissive: 0x2fc8ff, emissiveIntensity: 1.1, roughness: 0.6 });
   const accentDim = new THREE.MeshStandardMaterial({ color: 0x0a2029, emissive: 0x2fc8ff, emissiveIntensity: 0.55, roughness: 0.7 });
   const warm    = new THREE.MeshStandardMaterial({ color: 0x2a1a10, emissive: 0xffb066, emissiveIntensity: 1.1, roughness: 0.7 });
@@ -1393,18 +1397,18 @@ const cockpit = (function buildCockpit(){
     return m;
   };
 
-  /* ---------------- 仪表台 ---------------- */
-  box(1.72, 0.20, 0.34, soft, 0, 1.07, 0.55);              // 台体 0.97~1.17
-  const slope = box(1.72, 0.04, 0.32, soft, 0, 1.178, 0.560); // 台面，向风挡方向下倾
+  /* ---------------- 仪表台（整体压在视线下方，别挡路） ---------------- */
+  box(1.72, 0.20, 0.34, soft, 0, 0.920, 0.55);             // 台体 0.82~1.02
+  const slope = box(1.72, 0.04, 0.32, soft, 0, 1.026, 0.560); // 台面，向风挡方向下倾
   slope.rotation.x = 0.10;
-  box(1.72, 0.05, 0.09, trim, 0, 1.175, 0.690);            // 前唇
-  box(1.70, 0.008, 0.008, accent, 0, 1.156, 0.694);        // 前唇灯带
-  box(0.56, 0.13, 0.02, leather, -0.44, 1.03, 0.368);      // 副驾手套箱
-  box(0.30, 0.012, 0.010, trim, -0.44, 1.098, 0.360);      // 手套箱缝线
+  box(1.72, 0.05, 0.09, trimDim, 0, 1.023, 0.690);         // 前唇
+  box(1.70, 0.008, 0.008, accent, 0, 1.004, 0.694);        // 前唇灯带
+  box(0.56, 0.13, 0.02, leather, -0.44, 0.884, 0.368);     // 副驾手套箱
+  box(0.30, 0.012, 0.010, trim, -0.44, 0.952, 0.360);      // 手套箱缝线
 
   /* 中央屏幕 */
-  box(0.40, 0.245, 0.10, trim, -0.05, 1.030, 0.400);       // 中控座
-  box(0.37, 0.215, 0.010, shell, -0.05, 1.040, 0.352);
+  box(0.40, 0.245, 0.10, trim, -0.05, 0.950, 0.400);       // 中控座
+  box(0.37, 0.215, 0.010, shell, -0.05, 0.960, 0.352);
   const navCv = document.createElement('canvas');
   navCv.width = 256; navCv.height = 160;
   (function(){
@@ -1430,23 +1434,17 @@ const cockpit = (function buildCockpit(){
   navTex.colorSpace = THREE.SRGBColorSpace;
   const screenMat = new THREE.MeshBasicMaterial({ map: navTex });
   const navScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.335, 0.21), screenMat);
-  navScreen.position.set(-0.05, 1.040, 0.345);
+  navScreen.position.set(-0.05, 0.960, 0.345);
   navScreen.rotation.y = Math.PI;      // 面朝驾驶员（默认朝车头，会看不见）
   navScreen.rotation.x = -0.06;
   g.add(navScreen);
 
   /* 出风口：三片叶片 */
   const vent = (x) => {
-    box(0.12, 0.055, 0.03, shell, x, 1.135, 0.372);
-    for(const dy of [-0.016, 0, 0.016]) box(0.105, 0.006, 0.012, trim, x, 1.135 + dy, 0.363);
+    box(0.12, 0.055, 0.03, shell, x, 0.986, 0.372);
+    for(const dy of [-0.016, 0, 0.016]) box(0.105, 0.006, 0.012, trim, x, 0.986 + dy, 0.363);
   };
   vent(0.83); vent(-0.55);
-
-  /* 仪表罩（遮光罩） */
-  const binoc = box(0.50, 0.026, 0.22, soft, SEAT_X, 1.372, 0.338);
-  binoc.rotation.x = -0.08;
-  box(0.028, 0.10, 0.19, soft, SEAT_X + 0.242, 1.278, 0.342);
-  box(0.028, 0.10, 0.19, soft, SEAT_X - 0.242, 1.278, 0.342);
 
   /* ---------------- 仪表盘（canvas 动态刷新） ---------------- */
   const cv = document.createElement('canvas');
@@ -1457,14 +1455,14 @@ const cockpit = (function buildCockpit(){
   clusterTex.anisotropy = 4;
 
   const clusterGrp = new THREE.Group();
-  clusterGrp.position.set(SEAT_X, 1.258, 0.352);
-  clusterGrp.rotation.x = -0.18;
+  clusterGrp.position.set(SEAT_X, 1.100, 0.344);
+  clusterGrp.rotation.x = -0.26;     // 更朝天，坐在座椅上看得更清楚
   // 屏幕外壳：让仪表看起来是嵌在壳体里，而不是一块浮着的贴图
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.20, 0.022), shell);
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.360, 0.216, 0.022), shell);
   bezel.position.set(0, 0, 0.014);   // 壳体在屏幕后面，别把画面挡住
   clusterGrp.add(bezel);
   const clusterFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.30, 0.169),
+    new THREE.PlaneGeometry(0.328, 0.185),
     new THREE.MeshBasicMaterial({ map: clusterTex })
   );
   clusterFace.rotation.y = Math.PI;
@@ -1473,8 +1471,8 @@ const cockpit = (function buildCockpit(){
 
   /* ---------------- 方向盘 ---------------- */
   const wheelGrp = new THREE.Group();
-  wheelGrp.position.set(SEAT_X, 1.012, 0.300);
-  wheelGrp.rotation.x = -0.34;
+  wheelGrp.position.set(SEAT_X, 0.885, 0.348);
+  wheelGrp.rotation.x = -0.30;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.019, 8, 32), leather);
   wheelGrp.add(rim);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.054, 0.032, 16), trim);
@@ -1486,81 +1484,219 @@ const cockpit = (function buildCockpit(){
     sp.rotation.z = ang;
     wheelGrp.add(sp);
   }
-  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.022, 0.010), warm);
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.016, 0.010), accentDim);
   mark.position.set(0, 0.170, 0.006);
   wheelGrp.add(mark);
   g.add(wheelGrp);
 
+  /* ---------------- 车窗玻璃（反光膜，让车厢真的是个车厢） ---------------- */
+  const makeGlassTex = (topDark) => {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 192;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, 512, 192);
+    // 玻璃本体：上沿略暗，中下部通透
+    const fog = x.createLinearGradient(0, 0, 0, 192);
+    fog.addColorStop(0, 'rgba(96,168,206,0.18)');
+    fog.addColorStop(0.5, 'rgba(58,118,156,0.08)');
+    fog.addColorStop(1, 'rgba(26,66,92,0.03)');
+    x.fillStyle = fog; x.fillRect(0, 0, 512, 192);
+
+    // 顶部遮光带（风挡深、侧窗浅）
+    const sunBand = x.createLinearGradient(0, 0, 0, 64);
+    sunBand.addColorStop(0, 'rgba(4,10,16,' + topDark + ')');
+    sunBand.addColorStop(0.55, 'rgba(4,10,16,' + (topDark * 0.42).toFixed(2) + ')');
+    sunBand.addColorStop(1, 'rgba(4,10,16,0)');
+    x.fillStyle = sunBand; x.fillRect(0, 0, 512, 64);
+
+    // 底部密封条阴影
+    const lowBand = x.createLinearGradient(0, 170, 0, 192);
+    lowBand.addColorStop(0, 'rgba(3,8,12,0)');
+    lowBand.addColorStop(1, 'rgba(3,8,12,0.55)');
+    x.fillStyle = lowBand; x.fillRect(0, 170, 512, 22);
+
+    // 斜向反光带：城市霓虹打在玻璃上
+    x.save();
+    x.translate(-60, 0);
+    x.rotate(0.30);
+    const band = (px, w, rgb, a) => {
+      const g2 = x.createLinearGradient(px, 0, px + w, 0);
+      g2.addColorStop(0, 'rgba(0,0,0,0)');
+      g2.addColorStop(0.45, 'rgba(' + rgb + ',' + a + ')');
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g2; x.fillRect(px, -120, w, 480);
+    };
+    band(300, 120, '180,244,255', 0.19);
+    band(444, 40, '190,246,255', 0.13);
+    band(600, 90, '255,168,220', 0.10);
+    x.restore();
+
+    // 细水珠：夜里的湿气
+    for(let i = 0; i < 38; i++){
+      const px = Math.random() * 512, py = 54 + Math.random() * 130;
+      const r = 0.9 + Math.random() * 1.8;
+      x.beginPath();
+      x.fillStyle = 'rgba(200,240,255,' + (0.05 + Math.random() * 0.08).toFixed(2) + ')';
+      x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+      x.beginPath();
+      x.fillStyle = 'rgba(245,255,255,0.16)';
+      x.arc(px - r * 0.3, py - r * 0.36, r * 0.4, 0, Math.PI * 2); x.fill();
+    }
+
+    // 四周陶瓷黑边（frit），一眼看出这是块玻璃
+    x.strokeStyle = 'rgba(4,10,14,0.66)';
+    x.lineWidth = 8;
+    x.strokeRect(4, 4, 504, 184);
+
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  const glassMat = new THREE.MeshBasicMaterial({
+    map: makeGlassTex(0.60), transparent: true,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+  const sideGlassMat = new THREE.MeshBasicMaterial({
+    map: makeGlassTex(0.20), transparent: true,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+
+  /* 前风挡：下沿压在前唇上，上沿顶到风挡上沿 */
+  const wind = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 0.60), glassMat);
+  wind.position.set(0, 1.328, 0.660);
+  wind.rotation.x = -0.17;
+  wind.renderOrder = 3;
+  g.add(wind);
+
+  /* 雨刷：停在风挡下沿，玻璃感最强的细节 */
+  for(const [wx, wlen, tilt] of [[0.66, 0.44, 1.05], [-0.06, 0.46, 0.95]]){
+    const wp = new THREE.Group();
+    wp.position.set(wx, 1.040, 0.724);
+    wp.rotation.x = -0.17;
+    wp.rotation.z = tilt;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.018, wlen, 0.011), shell);
+    blade.position.set(0, wlen / 2, 0);
+    wp.add(blade);
+    const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.022, 8), trimDim);
+    joint.rotation.x = Math.PI / 2;
+    wp.add(joint);
+    g.add(wp);
+  }
+
+  /* 侧窗：从窗台一路到侧窗上沿 */
+  for(const sx of [1, -1]){
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 0.58), sideGlassMat);
+    side.position.set(sx * 0.836, 1.310, -0.30);
+    side.rotation.y = -sx * Math.PI / 2;
+    side.renderOrder = 3;
+    g.add(side);
+  }
+
   /* ---------------- 引擎盖（车身外壳在座舱视角隐藏，用它代替） ---------------- */
-  const hood = box(2.00, 0.05, 1.52, paint, 0, 1.070, 1.45);
+  const hood = box(2.00, 0.05, 1.52, paint, 0, 0.990, 1.45);
   hood.rotation.x = 0.145;
   box(0.50, 0.035, 1.30, paint, 0, 0.042, 0, hood);        // 中央隆起
   for(const sx of [0.90, -0.90]){                          // 翼子板脊线
     box(0.16, 0.028, 1.48, paint, sx, 0.036, 0, hood);
-    box(0.02, 0.010, 1.40, trim, sx * 0.62, 0.030, 0, hood);
   }
+  box(1.74, 0.06, 0.15, shell, 0, 1.014, 0.702);           // 风挡下饰条，压住引擎盖接缝
 
   /* ---------------- 立柱 / 顶棚 / 门 ---------------- */
-  const pillarL = box(0.10, 0.44, 0.13, shell, 0.800, 1.40, 0.520);
+  const pillarL = box(0.066, 0.66, 0.095, shell, 0.812, 1.320, 0.520);
   pillarL.rotation.x = 0.42;
-  const pillarR = box(0.10, 0.44, 0.13, shell, -0.800, 1.40, 0.520);
+  const pillarR = box(0.066, 0.66, 0.095, shell, -0.812, 1.320, 0.520);
   pillarR.rotation.x = 0.42;
-  box(1.74, 0.075, 0.14, shell, 0, 1.578, 0.628);          // 前风挡上沿
-  const visorL = box(0.40, 0.025, 0.19, shell, 0.44, 1.556, 0.535);
+  box(1.74, 0.06, 0.14, shell, 0, 1.630, 0.628);           // 前风挡上沿
+  box(1.52, 0.010, 0.010, accentDim, 0, 1.586, 0.668);     // 上沿氛围灯（化解黑梁的压抑感）
+  const visorL = box(0.40, 0.025, 0.19, shell, 0.44, 1.612, 0.535);
   visorL.rotation.x = -0.14;
-  const visorR = box(0.40, 0.025, 0.19, shell, -0.44, 1.556, 0.535);
+  const visorR = box(0.40, 0.025, 0.19, shell, -0.44, 1.612, 0.535);
   visorR.rotation.x = -0.14;
-  box(0.08, 0.08, 2.0, shell, 0.855, 1.548, -0.30);        // 侧窗上沿
-  box(0.08, 0.08, 2.0, shell, -0.855, 1.548, -0.30);
+  box(0.08, 0.08, 2.0, shell, 0.855, 1.600, -0.30);        // 侧窗上沿
+  box(0.08, 0.08, 2.0, shell, -0.855, 1.600, -0.30);
+  for(const sx of [1, -1]) box(0.008, 0.008, 1.90, accentDim, sx * 0.816, 1.556, -0.30); // 侧窗上沿灯带
+  box(0.09, 0.58, 0.10, shell, 0.845, 1.310, -1.140);      // B 柱
+  box(0.09, 0.58, 0.10, shell, -0.845, 1.310, -1.140);
 
-  const headliner = new THREE.Mesh(new THREE.PlaneGeometry(1.70, 2.00), shell);
-  headliner.rotation.x = Math.PI / 2;
-  headliner.position.set(0, 1.598, -0.30);
-  g.add(headliner);
+  /* 顶棚：天窗一直开到风挡上沿，头顶不再是死黑一片 */
+  const CEIL_Y = 1.655;
+  box(1.70, 0.028, 0.09, shell, 0, CEIL_Y, 0.575);         // 风挡上方的窄横梁
+  box(1.70, 0.028, 0.58, shell, 0, CEIL_Y, -1.010);        // 后段
+  for(const sx of [1, -1]){
+    box(0.26, 0.028, 1.22, shell, sx * 0.720, CEIL_Y, -0.110);  // 侧梁
+    box(0.03, 0.014, 1.24, trim, sx * 0.588, CEIL_Y - 0.008, -0.110); // 天窗边框
+  }
+  box(1.20, 0.014, 0.03, trim, 0, CEIL_Y - 0.008, 0.505);
+  box(1.20, 0.014, 0.03, trim, 0, CEIL_Y - 0.008, -0.725);
+  const sunroof = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 1.22), sideGlassMat);
+  sunroof.position.set(0, CEIL_Y + 0.001, -0.110);
+  sunroof.rotation.x = Math.PI / 2;
+  sunroof.renderOrder = 3;
+  g.add(sunroof);
+
   for(const sx of [0.30, -0.30]){                          // 顶灯
     const dome = new THREE.Mesh(new THREE.CircleGeometry(0.026, 14), warm);
     dome.rotation.x = Math.PI / 2;
-    dome.position.set(sx, 1.594, 0.16);
+    dome.position.set(sx, CEIL_Y - 0.014, 0.56);
     g.add(dome);
   }
 
+  /* 门内板只做到窗台线，窗台以上是玻璃 —— 原来一整块板做到车顶，两侧像两堵墙 */
   for(const sx of [0.855, -0.855]){
-    box(0.06, 0.46, 1.92, leather, sx * 0.845, 1.28, -0.30);  // 门卡
-    box(0.12, 0.09, 0.86, leather, sx * 0.79, 1.10, -0.34);   // 扶手
-    box(0.05, 0.045, 0.24, trim, sx * 0.80, 1.21, -0.16);     // 门拉手
-    box(0.008, 0.008, 0.86, accentDim, sx * 0.812, 1.155, -0.40); // 门内饰灯带
+    box(0.05, 0.38, 1.92, leather, sx * 0.845, 0.830, -0.30);   // 门内板 0.64~1.02
+    box(0.16, 0.030, 1.94, shell, sx * 0.790, 1.028, -0.30);    // 窗台盖板（压住门板顶面，别反光）
+    box(0.10, 0.065, 0.80, leather, sx * 0.790, 0.800, -0.34);  // 扶手
+    box(0.05, 0.045, 0.24, trim, sx * 0.800, 0.900, -0.16);     // 门拉手
+    box(0.008, 0.008, 0.86, accentDim, sx * 0.812, 0.760, -0.40); // 门内饰灯带
+    box(0.09, 0.42, 0.22, shell, sx * 0.782, 0.820, 0.560);     // 侧围板，封住 A 柱下方的缝
   }
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.70, 1.94), leather);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, 1.037, -0.30);
+  floor.position.set(0, 0.640, -0.30);
   g.add(floor);
 
-  const bulk = new THREE.Mesh(new THREE.PlaneGeometry(1.70, 0.60), shell);
-  bulk.position.set(0, 1.31, -1.265);
+  const bulk = new THREE.Mesh(new THREE.PlaneGeometry(1.70, 1.02), shell);
+  bulk.position.set(0, 1.150, -1.265);
   g.add(bulk);
 
-  /* ---------------- 中央扶手 / 挡杆 ---------------- */
-  box(0.24, 0.16, 0.72, shell, 0.14, 1.06, -0.42);
-  box(0.22, 0.012, 0.012, accent, 0.14, 1.148, -0.75);
+  /* ---------------- 中央通道 / 扶手 / 挡杆 ---------------- */
+  box(0.30, 0.38, 1.14, shell, 0.14, 0.830, -0.58);        // 通道 0.64~1.02
+  box(0.26, 0.05, 0.72, leather, 0.14, 1.045, -0.50);      // 扶手盖
+  box(0.22, 0.012, 0.012, accent, 0.14, 1.022, -0.86);     // 扶手灯带
   const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.020, 0.15, 10), trim);
-  lever.position.set(0.17, 1.105, -0.135);
+  lever.position.set(0.17, 1.030, -0.135);
   lever.rotation.x = -0.22;
   g.add(lever);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), leather);
-  knob.position.set(0.17, 1.158, -0.150);
+  knob.position.set(0.17, 1.083, -0.150);
   g.add(knob);
 
   /* ---------------- 车内后视镜 ---------------- */
-  const arm = box(0.028, 0.075, 0.028, shell, 0.02, 1.552, 0.600);
+  const arm = box(0.028, 0.075, 0.028, shell, 0.02, 1.612, 0.600);
   arm.rotation.x = 0.16;
-  const mBody = box(0.25, 0.072, 0.026, shell, 0.02, 1.512, 0.578);
+  const mBody = box(0.25, 0.072, 0.026, shell, 0.02, 1.572, 0.578);
   mBody.rotation.x = -0.10;
-  const mGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.225, 0.052),
-    new THREE.MeshStandardMaterial({ color: 0x0d1420, roughness: 0.10, metalness: 0.92 })
-  );
-  mGlass.position.set(0.02, 1.512, 0.564);
+  const mGlass = (function(){
+    const mc = document.createElement('canvas');
+    mc.width = 128; mc.height = 32;
+    const n = mc.getContext('2d');
+    const bg = n.createLinearGradient(0, 0, 0, 32);
+    bg.addColorStop(0, '#1d3350'); bg.addColorStop(0.55, '#0c1626'); bg.addColorStop(1, '#05090f');
+    n.fillStyle = bg; n.fillRect(0, 0, 128, 32);
+    n.fillStyle = 'rgba(120,210,255,0.30)';
+    for(const y of [11, 18, 25]) n.fillRect(0, y, 128, 1.2);
+    n.fillStyle = 'rgba(255,170,110,0.55)';
+    n.fillRect(92, 13, 11, 4);
+    n.fillStyle = 'rgba(120,230,255,0.55)';
+    n.fillRect(24, 13, 7, 4);
+    const t = new THREE.CanvasTexture(mc);
+    t.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.225, 0.052), new THREE.MeshBasicMaterial({ map: t }));
+    return mesh;
+  })();
+  mGlass.position.set(0.02, 1.572, 0.564);
   mGlass.rotation.x = -0.10;
   mGlass.rotation.y = Math.PI;
   g.add(mGlass);
@@ -1580,11 +1716,13 @@ function setCockpitVisible(on){
   cockpit.visible = on;
   const hide = playerCar.userData.hideInCockpit;
   if(hide) for(const o of hide) o.visible = !on;
+  // 车外那盏暖光本来是给车身补光的，进座舱会把内饰打亮，收一收
+  carGlow.intensity = on ? 2.2 : 7;
 }
 
 // 座舱内的一点暖光，只在近距离起作用（常驻避免切换视角时重编译着色器）
-const cabinLight = new THREE.PointLight(0xc6dcff, 1.35, 2.9, 2);
-cabinLight.position.set(0.02, 1.50, -0.10);
+const cabinLight = new THREE.PointLight(0xc6dcff, 0.80, 2.9, 2);
+cabinLight.position.set(0.02, 1.54, -0.10);
 playerCar.add(cabinLight);
 
 /* =========================================================
@@ -2311,7 +2449,7 @@ function updateNPCs(dt){
 const CAM_MODES = [
   { name: '远', dist: 10.5, height: 4.2, fov: 62, ahead: 6 },
   { name: '近', dist: 7.2,  height: 2.9, fov: 66, ahead: 8 },
-  { name: '驾驶室', cockpit: true, fov: 66 },
+  { name: '驾驶室', cockpit: true, fov: 68 },
   { name: '车头', dist: -2.95, height: 1.30, fov: 74, ahead: 26, rigid: true }
 ];
 let camMode = 0;
@@ -2383,6 +2521,7 @@ function updateCamera(dt, gh){
   if(G.state === 'ready'){
     // 菜单：绕车慢速环绕
     setCockpitVisible(false);
+    if(elDash) elDash.classList.remove('off');
     if(camera.near !== 0.35){ camera.near = 0.35; }
     const t = performance.now() * 0.00016;
     camera.position.set(G.x + Math.sin(t) * 21, 8.5, G.z + Math.cos(t) * 21);
@@ -2394,6 +2533,8 @@ function updateCamera(dt, gh){
 
   const isCockpit = !!m.cockpit;
   setCockpitVisible(isCockpit && G.state === 'playing');
+  // 座舱视角下速度/挡位都看真仪表，屏幕左下那块 HUD 收起来
+  elDash.classList.toggle('off', isCockpit);
   // 座舱里仪表台离眼睛只有几十厘米，近裁剪面必须收小，否则会削掉方向盘
   const wantNear = isCockpit ? 0.06 : 0.35;
   if(Math.abs(camera.near - wantNear) > 1e-4){
@@ -2450,7 +2591,7 @@ function updateCamera(dt, gh){
     }
 
     // 方向盘随转向角转动（约 7.4 倍，接近真车两圈半的齿比）
-    cockpit.userData.wheel.rotation.z = -G.steer * 7.4;
+    cockpit.userData.wheel.rotation.z = -G.steer * 3.6;   // 约 ±206°，别转成陀螺
 
     // 仪表盘 12~14 Hz 刷新足够，省掉每帧重绘 canvas
     const now = performance.now();
@@ -2483,6 +2624,7 @@ const elDist = document.getElementById('dist');
 const elExp = document.getElementById('explore');
 const elHint = document.getElementById('hint');
 const elMode = document.getElementById('modeTag');
+const elDash = document.getElementById('dash');
 const brakeBtn = document.querySelector('.tbtn.brk');
 const brakeLbl = brakeBtn ? brakeBtn.querySelector('.lbl') : null;
 
