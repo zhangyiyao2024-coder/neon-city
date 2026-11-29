@@ -1431,6 +1431,7 @@ const cockpit = (function buildCockpit(){
   const screenMat = new THREE.MeshBasicMaterial({ map: navTex });
   const navScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.335, 0.21), screenMat);
   navScreen.position.set(-0.05, 1.040, 0.345);
+  navScreen.rotation.y = Math.PI;      // 面朝驾驶员（默认朝车头，会看不见）
   navScreen.rotation.x = -0.06;
   g.add(navScreen);
 
