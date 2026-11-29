@@ -1918,8 +1918,9 @@ function update(dt){
   const braking  = !!(keys['arrowdown'] || keys['s'] || keys['space'] || keys['brake']);
   const left     = !!(keys['arrowleft'] || keys['a'] || keys['left']);
   const right    = !!(keys['arrowright'] || keys['d'] || keys['right']);
-  // 摇杆是模拟量，键盘/按钮是 ±1，两者叠加后夹到 -1..1
-  const steerInput = clamp((left ? 1 : 0) - (right ? 1 : 0) + (G.stickX || 0), -1, 1);
+  // 摇杆是模拟量，键盘/按钮是 ±1，两者叠加后夹到 -1..1。
+  // 注意符号：键盘「左」= +1，而 stickX 是「右推为正」的物理方向，所以这里要取反。
+  const steerInput = clamp((left ? 1 : 0) - (right ? 1 : 0) - (G.stickX || 0), -1, 1);
 
   G.hitCd = Math.max(0, G.hitCd - dt);
 
