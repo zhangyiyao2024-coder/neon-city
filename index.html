@@ -1346,6 +1346,7 @@ function buildCar(bodyColor){
 
   g.userData.wheels = wheels;
   g.userData.steerPivots = steerPivots;
+  g.userData.hideInCockpit = [body, nose, cabin, roof];
   g.userData.tailMat = tailMat;
   return g;
 }
@@ -1364,6 +1365,226 @@ const headlight = new THREE.SpotLight(0xfff0d0, 110, 90, 0.6, 0.75, 1.5);
 headlight.position.set(0, 1.0, 2.4);
 headlight.target.position.set(0, 0.0, 34);
 playerCar.add(headlight, headlight.target);
+
+/* =========================================================
+   驾驶室内饰（只在「驾驶室」视角显示）
+   车身局部坐标：车头 = +Z，+X = 车身左侧，驾驶员在左舵位
+   ========================================================= */
+const SEAT_X = 0.42, EYE_Y = 1.44, EYE_Z = -0.34;
+
+const cockpit = (function buildCockpit(){
+  const g = new THREE.Group();
+  g.visible = false;
+
+  /* 冷调深色内饰，和车外的霓虹城市一个色系 */
+  const shell   = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.96, metalness: 0.04 }); // 顶棚 / 下饰板
+  const soft    = new THREE.MeshStandardMaterial({ color: 0x1f232c, roughness: 0.93, metalness: 0.05 }); // 仪表台
+  const leather = new THREE.MeshStandardMaterial({ color: 0x232833, roughness: 0.90, metalness: 0.06 }); // 皮质包覆
+  const trim    = new THREE.MeshStandardMaterial({ color: 0x3b4356, roughness: 0.34, metalness: 0.88 }); // 金属饰条
+  const accent  = new THREE.MeshStandardMaterial({ color: 0x0b2c3a, emissive: 0x2fc8ff, emissiveIntensity: 1.1, roughness: 0.6 });
+  const accentDim = new THREE.MeshStandardMaterial({ color: 0x0a2029, emissive: 0x2fc8ff, emissiveIntensity: 0.55, roughness: 0.7 });
+  const warm    = new THREE.MeshStandardMaterial({ color: 0x2a1a10, emissive: 0xffb066, emissiveIntensity: 1.1, roughness: 0.7 });
+  const paint   = new THREE.MeshStandardMaterial({ color: 0xc4441d, roughness: 0.32, metalness: 0.62 });
+
+  const box = (w, h, d, mat, x, y, z, parent) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    (parent || g).add(m);
+    return m;
+  };
+
+  /* ---------------- 仪表台 ---------------- */
+  box(1.72, 0.20, 0.34, soft, 0, 1.07, 0.55);              // 台体 0.97~1.17
+  const slope = box(1.72, 0.04, 0.32, soft, 0, 1.178, 0.560); // 台面，向风挡方向下倾
+  slope.rotation.x = 0.10;
+  box(1.72, 0.05, 0.09, trim, 0, 1.175, 0.690);            // 前唇
+  box(1.70, 0.008, 0.008, accent, 0, 1.156, 0.694);        // 前唇灯带
+  box(0.56, 0.13, 0.02, leather, -0.44, 1.03, 0.368);      // 副驾手套箱
+  box(0.30, 0.012, 0.010, trim, -0.44, 1.098, 0.360);      // 手套箱缝线
+
+  /* 中央屏幕 */
+  box(0.40, 0.245, 0.10, trim, -0.05, 1.030, 0.400);       // 中控座
+  box(0.37, 0.215, 0.010, shell, -0.05, 1.040, 0.352);
+  const navCv = document.createElement('canvas');
+  navCv.width = 256; navCv.height = 160;
+  (function(){
+    const n = navCv.getContext('2d');
+    const bg = n.createLinearGradient(0, 0, 0, 160);
+    bg.addColorStop(0, '#134c66'); bg.addColorStop(1, '#082231');
+    n.fillStyle = bg; n.fillRect(0, 0, 256, 160);
+    n.strokeStyle = 'rgba(90,235,255,.45)'; n.lineWidth = 1.5;
+    for(let i = 16; i < 256; i += 26){ n.beginPath(); n.moveTo(i, 0); n.lineTo(i, 160); n.stroke(); }
+    for(let j = 16; j < 160; j += 26){ n.beginPath(); n.moveTo(0, j); n.lineTo(256, j); n.stroke(); }
+    n.strokeStyle = 'rgba(140,255,255,.95)'; n.lineWidth = 4;
+    n.beginPath(); n.moveTo(40, 150); n.lineTo(40, 96); n.lineTo(120, 96); n.lineTo(120, 40); n.lineTo(200, 40); n.stroke();
+    n.fillStyle = 'rgba(90,240,255,.95)';
+    n.beginPath(); n.arc(120, 96, 6, 0, Math.PI * 2); n.fill();
+    n.fillStyle = 'rgba(150,240,255,.9)';
+    n.font = '600 18px ui-monospace, monospace';
+    n.fillText('NEON CITY', 12, 26);
+    n.fillStyle = 'rgba(120,210,235,.6)';
+    n.font = '13px ui-monospace, monospace';
+    n.fillText('ROUTE ACTIVE', 12, 44);
+  })();
+  const navTex = new THREE.CanvasTexture(navCv);
+  navTex.colorSpace = THREE.SRGBColorSpace;
+  const screenMat = new THREE.MeshBasicMaterial({ map: navTex });
+  const navScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.335, 0.21), screenMat);
+  navScreen.position.set(-0.05, 1.040, 0.345);
+  navScreen.rotation.x = -0.06;
+  g.add(navScreen);
+
+  /* 出风口：三片叶片 */
+  const vent = (x) => {
+    box(0.12, 0.055, 0.03, shell, x, 1.135, 0.372);
+    for(const dy of [-0.016, 0, 0.016]) box(0.105, 0.006, 0.012, trim, x, 1.135 + dy, 0.363);
+  };
+  vent(0.83); vent(-0.55);
+
+  /* 仪表罩（遮光罩） */
+  const binoc = box(0.50, 0.026, 0.22, soft, SEAT_X, 1.372, 0.338);
+  binoc.rotation.x = -0.08;
+  box(0.028, 0.10, 0.19, soft, SEAT_X + 0.242, 1.278, 0.342);
+  box(0.028, 0.10, 0.19, soft, SEAT_X - 0.242, 1.278, 0.342);
+
+  /* ---------------- 仪表盘（canvas 动态刷新） ---------------- */
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 144;
+  const ctx = cv.getContext('2d');
+  const clusterTex = new THREE.CanvasTexture(cv);
+  clusterTex.colorSpace = THREE.SRGBColorSpace;
+  clusterTex.anisotropy = 4;
+
+  const clusterGrp = new THREE.Group();
+  clusterGrp.position.set(SEAT_X, 1.258, 0.352);
+  clusterGrp.rotation.x = -0.18;
+  // 屏幕外壳：让仪表看起来是嵌在壳体里，而不是一块浮着的贴图
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.20, 0.022), shell);
+  bezel.position.set(0, 0, 0.014);   // 壳体在屏幕后面，别把画面挡住
+  clusterGrp.add(bezel);
+  const clusterFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.30, 0.169),
+    new THREE.MeshBasicMaterial({ map: clusterTex })
+  );
+  clusterFace.rotation.y = Math.PI;
+  clusterGrp.add(clusterFace);
+  g.add(clusterGrp);
+
+  /* ---------------- 方向盘 ---------------- */
+  const wheelGrp = new THREE.Group();
+  wheelGrp.position.set(SEAT_X, 1.012, 0.300);
+  wheelGrp.rotation.x = -0.34;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.019, 8, 32), leather);
+  wheelGrp.add(rim);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.054, 0.032, 16), trim);
+  hub.rotation.x = Math.PI / 2;
+  wheelGrp.add(hub);
+  for(const [ang, len] of [[0, 0.15], [Math.PI, 0.15], [-Math.PI / 2, 0.145]]){
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(len, 0.026, 0.013), trim);
+    sp.position.set(Math.cos(ang) * len / 2, Math.sin(ang) * len / 2, 0);
+    sp.rotation.z = ang;
+    wheelGrp.add(sp);
+  }
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.022, 0.010), warm);
+  mark.position.set(0, 0.170, 0.006);
+  wheelGrp.add(mark);
+  g.add(wheelGrp);
+
+  /* ---------------- 引擎盖（车身外壳在座舱视角隐藏，用它代替） ---------------- */
+  const hood = box(2.00, 0.05, 1.52, paint, 0, 1.070, 1.45);
+  hood.rotation.x = 0.145;
+  box(0.50, 0.035, 1.30, paint, 0, 0.042, 0, hood);        // 中央隆起
+  for(const sx of [0.90, -0.90]){                          // 翼子板脊线
+    box(0.16, 0.028, 1.48, paint, sx, 0.036, 0, hood);
+    box(0.02, 0.010, 1.40, trim, sx * 0.62, 0.030, 0, hood);
+  }
+
+  /* ---------------- 立柱 / 顶棚 / 门 ---------------- */
+  const pillarL = box(0.10, 0.44, 0.13, shell, 0.800, 1.40, 0.520);
+  pillarL.rotation.x = 0.42;
+  const pillarR = box(0.10, 0.44, 0.13, shell, -0.800, 1.40, 0.520);
+  pillarR.rotation.x = 0.42;
+  box(1.74, 0.075, 0.14, shell, 0, 1.578, 0.628);          // 前风挡上沿
+  const visorL = box(0.40, 0.025, 0.19, shell, 0.44, 1.556, 0.535);
+  visorL.rotation.x = -0.14;
+  const visorR = box(0.40, 0.025, 0.19, shell, -0.44, 1.556, 0.535);
+  visorR.rotation.x = -0.14;
+  box(0.08, 0.08, 2.0, shell, 0.855, 1.548, -0.30);        // 侧窗上沿
+  box(0.08, 0.08, 2.0, shell, -0.855, 1.548, -0.30);
+
+  const headliner = new THREE.Mesh(new THREE.PlaneGeometry(1.70, 2.00), shell);
+  headliner.rotation.x = Math.PI / 2;
+  headliner.position.set(0, 1.598, -0.30);
+  g.add(headliner);
+  for(const sx of [0.30, -0.30]){                          // 顶灯
+    const dome = new THREE.Mesh(new THREE.CircleGeometry(0.026, 14), warm);
+    dome.rotation.x = Math.PI / 2;
+    dome.position.set(sx, 1.594, 0.16);
+    g.add(dome);
+  }
+
+  for(const sx of [0.855, -0.855]){
+    box(0.06, 0.46, 1.92, leather, sx * 0.845, 1.28, -0.30);  // 门卡
+    box(0.12, 0.09, 0.86, leather, sx * 0.79, 1.10, -0.34);   // 扶手
+    box(0.05, 0.045, 0.24, trim, sx * 0.80, 1.21, -0.16);     // 门拉手
+    box(0.008, 0.008, 0.86, accentDim, sx * 0.812, 1.155, -0.40); // 门内饰灯带
+  }
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.70, 1.94), leather);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 1.037, -0.30);
+  g.add(floor);
+
+  const bulk = new THREE.Mesh(new THREE.PlaneGeometry(1.70, 0.60), shell);
+  bulk.position.set(0, 1.31, -1.265);
+  g.add(bulk);
+
+  /* ---------------- 中央扶手 / 挡杆 ---------------- */
+  box(0.24, 0.16, 0.72, shell, 0.14, 1.06, -0.42);
+  box(0.22, 0.012, 0.012, accent, 0.14, 1.148, -0.75);
+  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.020, 0.15, 10), trim);
+  lever.position.set(0.17, 1.105, -0.135);
+  lever.rotation.x = -0.22;
+  g.add(lever);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), leather);
+  knob.position.set(0.17, 1.158, -0.150);
+  g.add(knob);
+
+  /* ---------------- 车内后视镜 ---------------- */
+  const arm = box(0.028, 0.075, 0.028, shell, 0.02, 1.552, 0.600);
+  arm.rotation.x = 0.16;
+  const mBody = box(0.25, 0.072, 0.026, shell, 0.02, 1.512, 0.578);
+  mBody.rotation.x = -0.10;
+  const mGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.225, 0.052),
+    new THREE.MeshStandardMaterial({ color: 0x0d1420, roughness: 0.10, metalness: 0.92 })
+  );
+  mGlass.position.set(0.02, 1.512, 0.564);
+  mGlass.rotation.x = -0.10;
+  mGlass.rotation.y = Math.PI;
+  g.add(mGlass);
+
+  g.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+  g.userData.wheel = wheelGrp;
+  g.userData.ctx = ctx;
+  g.userData.tex = clusterTex;
+  g.userData.clusterDrawn = 0;
+  return g;
+})();
+
+playerCar.add(cockpit);
+
+/* 进出座舱视角：隐藏车身外壳（引擎盖用内饰里的斜板代替），避免大盒子怼在镜头里 */
+function setCockpitVisible(on){
+  cockpit.visible = on;
+  const hide = playerCar.userData.hideInCockpit;
+  if(hide) for(const o of hide) o.visible = !on;
+}
+
+// 座舱内的一点暖光，只在近距离起作用（常驻避免切换视角时重编译着色器）
+const cabinLight = new THREE.PointLight(0xc6dcff, 1.35, 2.9, 2);
+cabinLight.position.set(0.02, 1.50, -0.10);
+playerCar.add(cabinLight);
 
 /* =========================================================
    NPC 交通车
@@ -2089,11 +2310,64 @@ function updateNPCs(dt){
 const CAM_MODES = [
   { name: '远', dist: 10.5, height: 4.2, fov: 62, ahead: 6 },
   { name: '近', dist: 7.2,  height: 2.9, fov: 66, ahead: 8 },
-  { name: '第一人称', dist: -2.95, height: 1.30, fov: 74, ahead: 26 }
+  { name: '驾驶室', cockpit: true, fov: 66 },
+  { name: '车头', dist: -2.95, height: 1.30, fov: 74, ahead: 26, rigid: true }
 ];
 let camMode = 0;
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
+const _eye = new THREE.Vector3();
+const _look = new THREE.Vector3();
+
+/* 座舱仪表：canvas 画速度/挡位/转速条，只在驾驶室视角刷新 */
+function drawCluster(){
+  const c = cockpit.userData.ctx, tex = cockpit.userData.tex;
+  if(!c) return;
+  c.clearRect(0, 0, 256, 144);
+
+  const bg = c.createLinearGradient(0, 0, 0, 144);
+  bg.addColorStop(0, '#071018');
+  bg.addColorStop(1, '#03060a');
+  c.fillStyle = bg;
+  c.fillRect(0, 0, 256, 144);
+
+  c.strokeStyle = 'rgba(80,200,255,.34)';
+  c.lineWidth = 3;
+  c.strokeRect(4, 4, 248, 136);
+
+  const rev = G.reverse;
+  const spd = Math.round(Math.abs(G.speed) * 3.6);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+
+  c.fillStyle = rev ? '#ffb066' : '#eafcff';
+  c.font = 'bold 64px ui-monospace, Menlo, Consolas, monospace';
+  c.fillText(String(spd), 96, 70);
+
+  c.font = '600 16px ui-monospace, monospace';
+  c.fillStyle = 'rgba(150,230,255,.72)';
+  c.fillText('km/h', 96, 116);
+
+  c.font = 'bold 44px ui-monospace, monospace';
+  c.fillStyle = rev ? '#ff9a4d' : '#7fe6ff';
+  c.fillText(rev ? 'R' : GEARS[G.gear].label, 206, 64);
+
+  c.font = '600 13px ui-monospace, monospace';
+  c.fillStyle = 'rgba(140,200,225,.55)';
+  c.fillText(rev ? 'REV' : 'GEAR', 206, 98);
+
+  const n = Math.min(1, Math.abs(G.speed) / Math.max(6, GEARS[G.gear].top || 22));
+  c.fillStyle = 'rgba(58,86,104,.55)';
+  c.fillRect(18, 126, 220, 7);
+  const grd = c.createLinearGradient(18, 0, 238, 0);
+  grd.addColorStop(0, '#39d7ff');
+  grd.addColorStop(0.68, '#7ef0c0');
+  grd.addColorStop(1, '#ff8f45');
+  c.fillStyle = grd;
+  c.fillRect(18, 126, 220 * Math.max(0.02, n), 7);
+
+  tex.needsUpdate = true;
+}
 
 function cycleCamera(){
   camMode = (camMode + 1) % CAM_MODES.length;
@@ -2107,6 +2381,8 @@ function updateCamera(dt, gh){
 
   if(G.state === 'ready'){
     // 菜单：绕车慢速环绕
+    setCockpitVisible(false);
+    if(camera.near !== 0.35){ camera.near = 0.35; }
     const t = performance.now() * 0.00016;
     camera.position.set(G.x + Math.sin(t) * 21, 8.5, G.z + Math.cos(t) * 21);
     camera.lookAt(G.x + Math.sin(G.heading) * 8, 3.5, G.z + Math.cos(G.heading) * 8);
@@ -2115,32 +2391,73 @@ function updateCamera(dt, gh){
     return;
   }
 
-  const follow = camMode !== 2;      // 车头视角是刚性挂在车头的，不做跟随平滑
-  const dist = m.dist + (follow ? Math.min(2.2, sp * 0.035) : 0);
-  const height = m.height + (follow ? Math.min(0.8, sp * 0.012) : 0);
-
-  // 高速时相机要预判车位，否则会被甩在后面（看起来像车跑到很远处）
-  const pred = follow ? Math.min(0.15, sp * 0.0038) : 0;
-  const px = G.x + sh * G.speed * pred;
-  const pz = G.z + ch * G.speed * pred;
-
-  camPos.set(px - sh * dist, height + gh, pz - ch * dist);
-  camLook.set(px + sh * m.ahead, (camMode === 2 ? 1.5 : 1.35) + gh, pz + ch * m.ahead);
-
-  const k = 1 - Math.exp(-dt * (camMode === 2 ? 45 : 10.5));
-  camera.position.lerp(camPos, k);
-  camera.position.y = Math.max(0.7, camera.position.y);
-
-  if(G.shake > 0.001){
-    G.shake *= Math.pow(0.02, dt);
-    camera.position.x += (Math.random() - 0.5) * G.shake * 0.55;
-    camera.position.y += (Math.random() - 0.5) * G.shake * 0.4;
-    camera.position.z += (Math.random() - 0.5) * G.shake * 0.55;
+  const isCockpit = !!m.cockpit;
+  setCockpitVisible(isCockpit && G.state === 'playing');
+  // 座舱里仪表台离眼睛只有几十厘米，近裁剪面必须收小，否则会削掉方向盘
+  const wantNear = isCockpit ? 0.06 : 0.35;
+  if(Math.abs(camera.near - wantNear) > 1e-4){
+    camera.near = wantNear;
+    camera.updateProjectionMatrix();
   }
 
-  camera.lookAt(camLook);
-  // 轻微侧倾：必须用 rotateZ（局部轴），直接写 rotation.z 会破坏 lookAt 的欧拉分解
-  camera.rotateZ(-G.steer * 0.012 * Math.min(1, sp / 30));
+  if(isCockpit){
+    /* 座舱视角：位置由车身矩阵变换得到，刚性跟随（含车身的俯仰与侧倾） */
+    playerCar.updateMatrixWorld();
+    _eye.set(SEAT_X, EYE_Y, EYE_Z);
+    playerCar.localToWorld(_eye);
+    _look.set(SEAT_X, EYE_Y - 0.72, EYE_Z + 26);
+    playerCar.localToWorld(_look);
+    camera.position.copy(_eye);
+    camera.lookAt(_look);
+  } else {
+    const follow = !m.rigid;      // 车头视角是刚性挂在车头的，不做跟随平滑
+    const dist = m.dist + (follow ? Math.min(2.2, sp * 0.035) : 0);
+    const height = m.height + (follow ? Math.min(0.8, sp * 0.012) : 0);
+
+    // 高速时相机要预判车位，否则会被甩在后面（看起来像车跑到很远处）
+    const pred = follow ? Math.min(0.15, sp * 0.0038) : 0;
+    const px = G.x + sh * G.speed * pred;
+    const pz = G.z + ch * G.speed * pred;
+
+    camPos.set(px - sh * dist, height + gh, pz - ch * dist);
+    camLook.set(px + sh * m.ahead, (m.rigid ? 1.5 : 1.35) + gh, pz + ch * m.ahead);
+
+    const k = 1 - Math.exp(-dt * (m.rigid ? 45 : 10.5));
+    camera.position.lerp(camPos, k);
+    camera.position.y = Math.max(0.7, camera.position.y);
+
+    if(G.shake > 0.001){
+      G.shake *= Math.pow(0.02, dt);
+      camera.position.x += (Math.random() - 0.5) * G.shake * 0.55;
+      camera.position.y += (Math.random() - 0.5) * G.shake * 0.4;
+      camera.position.z += (Math.random() - 0.5) * G.shake * 0.55;
+    }
+
+    camera.lookAt(camLook);
+    // 轻微侧倾：必须用 rotateZ（局部轴），直接写 rotation.z 会破坏 lookAt 的欧拉分解
+    camera.rotateZ(-G.steer * 0.012 * Math.min(1, sp / 30));
+  }
+
+  if(isCockpit){
+    // 车身侧倾/俯仰直接带进视野，再叠一点转向时的头部微倾
+    camera.rotateZ(playerCar.rotation.z * 0.85 - G.steer * 0.018 * Math.min(1, sp / 26));
+    if(G.shake > 0.001){
+      G.shake *= Math.pow(0.02, dt);
+      camera.position.x += (Math.random() - 0.5) * G.shake * 0.22;
+      camera.position.y += (Math.random() - 0.5) * G.shake * 0.26;
+      camera.position.z += (Math.random() - 0.5) * G.shake * 0.22;
+    }
+
+    // 方向盘随转向角转动（约 7.4 倍，接近真车两圈半的齿比）
+    cockpit.userData.wheel.rotation.z = -G.steer * 7.4;
+
+    // 仪表盘 12~14 Hz 刷新足够，省掉每帧重绘 canvas
+    const now = performance.now();
+    if(now - cockpit.userData.clusterDrawn > 72){
+      drawCluster();
+      cockpit.userData.clusterDrawn = now;
+    }
+  }
 
   const fov = lerp(camera.fov, m.fov + Math.min(9, sp * 0.14), Math.min(1, dt * 4));
   if(Math.abs(fov - camera.fov) > 0.01){
